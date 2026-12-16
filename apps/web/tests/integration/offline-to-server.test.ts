@@ -1,3 +1,6 @@
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SyncEngine, MemorySyncStorage } from '@cafm/sync';
 import type { Mutation, SendOutcome, SyncTransport, Upload } from '@cafm/sync';
@@ -7,6 +10,11 @@ import type { RequestContext, SyncSession } from '../../src/server/auth';
 import { createJob } from '../../src/server/services/jobs';
 import { scheduleVisit } from '../../src/server/services/visits';
 import { applyMutation } from '../../src/server/sync/dispatch';
+import {
+  FilesystemEvidenceStore,
+  evidenceKey,
+  sha256,
+} from '../../src/server/storage/evidence-store';
 
 /**
  * The Phase 2 exit criterion, end to end:
@@ -18,8 +26,9 @@ import { applyMutation } from '../../src/server/sync/dispatch';
  * services, the real schema and a real Postgres with row-level security on — which is
  * where the claim either holds or does not.
  *
- * The only thing still simulated is the object store: `sendUpload` puts bytes in a Map
- * and hands back a key, exactly as S3 or R2 would. Nothing else is stood in for.
+ * Files go through the real evidence store, pointed at a temporary directory, so the
+ * bytes are written, checksummed and keyed by the same code the upload endpoint uses.
+ * The only thing not exercised is HTTP itself.
  */
 
 const ORG = '11111111-1111-1111-1111-111111111111';
@@ -33,16 +42,6 @@ let fixture: {
   templateId: string;
 };
 
-/** Stands in for S3. Keyed by the device's blob id, so a re-upload returns the same key. */
-class FakeObjectStore {
-  readonly objects = new Map<string, { bytes: number; contentType: string }>();
-
-  put(blobId: string, bytes: number, contentType: string): string {
-    this.objects.set(blobId, { bytes, contentType });
-    return `evidence/${ORG}/${blobId}`;
-  }
-}
-
 /**
  * The transport the engineer app will use, minus HTTP.
  *
@@ -51,11 +50,14 @@ class FakeObjectStore {
  */
 class ServerTransport implements SyncTransport {
   offline = false;
-  readonly store = new FakeObjectStore();
   /** Every mutation that reached the dispatcher, retries included. */
   readonly attempts: string[] = [];
+  readonly stored: string[] = [];
 
-  constructor(private readonly session: SyncSession) {}
+  constructor(
+    private readonly session: SyncSession,
+    private readonly store: FilesystemEvidenceStore,
+  ) {}
 
   async sendMutation(mutation: Mutation): Promise<SendOutcome> {
     if (this.offline) return { status: 'unavailable', message: 'No network connection' };
@@ -80,11 +82,28 @@ class ServerTransport implements SyncTransport {
     return { status: 'unavailable', message: 'message' in outcome ? outcome.message : 'failed' };
   }
 
+  /**
+   * What the upload endpoint does, minus the HTTP: the server derives the key, writes
+   * the bytes and checksums them. The device never chooses where its file goes.
+   */
   async sendUpload(upload: Upload): Promise<SendOutcome> {
     if (this.offline) return { status: 'unavailable', message: 'No network connection' };
     this.attempts.push(upload.id);
-    const storageKey = this.store.put(upload.id, upload.byteLength, upload.contentType);
-    return { status: 'accepted', storageKey };
+
+    const bytes = new Uint8Array(upload.byteLength).fill(upload.id.length);
+    const key = evidenceKey({
+      orgId: this.session.ctx.orgId,
+      deviceId: 'device-callum-iphone',
+      blobId: upload.id,
+      contentType: upload.contentType,
+    });
+    const result = await this.store.putIfAbsent(key, bytes, upload.contentType);
+    if (result.checksum !== sha256(bytes)) {
+      return { status: 'rejected', code: 'content_differs', message: 'A different file is stored here' };
+    }
+
+    this.stored.push(result.storageKey);
+    return { status: 'accepted', storageKey: result.storageKey };
   }
 }
 
@@ -257,6 +276,10 @@ function aFullJobsWork(): (Mutation | Upload)[] {
   ];
 }
 
+async function freshStore(): Promise<FilesystemEvidenceStore> {
+  return new FilesystemEvidenceStore(await mkdtemp(join(tmpdir(), 'cafm-e2e-evidence-')));
+}
+
 const clock = () => {
   let t = 1_765_000_000_000;
   return { now: () => t, advance: (ms: number) => { t += ms; } };
@@ -267,7 +290,7 @@ beforeEach(seed);
 describe('a full job done offline, then synced for real', () => {
   it('loses nothing across a force-quit and lands in the database', async () => {
     const disk = new MemorySyncStorage();
-    const transport = new ServerTransport(sessionFor(engineerCtx));
+    const transport = new ServerTransport(sessionFor(engineerCtx), await freshStore());
     transport.offline = true;
 
     // ---- In the plant room. ----
@@ -329,15 +352,15 @@ describe('a full job done offline, then synced for real', () => {
     // Every photo points at a file that is actually in the store, by the key the server
     // chose — not by anything the handset made up.
     for (const item of evidence) {
-      expect(item.storageKey).toMatch(new RegExp(`^evidence/${ORG}/`));
+      expect(item.storageKey).toMatch(new RegExp(`^evidence/${ORG}/[0-9a-f]{40}\\.`));
       expect(item.visitId).toBe(fixture.visitId);
     }
-    expect(transport.store.objects.size).toBe(5);
+    expect(new Set(transport.stored).size, 'five distinct files were written').toBe(5);
   });
 
   it('applies each mutation once even when the handset re-sends the lot', async () => {
     const disk = new MemorySyncStorage();
-    const transport = new ServerTransport(sessionFor(engineerCtx));
+    const transport = new ServerTransport(sessionFor(engineerCtx), await freshStore());
 
     const app = new SyncEngine({ storage: disk, transport, now: clock().now });
     const work = aFullJobsWork();
@@ -365,7 +388,7 @@ describe('a full job done offline, then synced for real', () => {
 
   it('parks the job and keeps the rest when the server refuses something', async () => {
     const disk = new MemorySyncStorage();
-    const transport = new ServerTransport(sessionFor(engineerCtx));
+    const transport = new ServerTransport(sessionFor(engineerCtx), await freshStore());
     const app = new SyncEngine({ storage: disk, transport, now: clock().now });
 
     // Completing a visit that was never arrived at is refused on its merits.

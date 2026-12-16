@@ -69,6 +69,16 @@ each mutation exactly once while receiving some of them twice.
   engineer who fixes the cause can legitimately send the same work again.
   `apps/web/tests/integration/offline-to-server.test.ts` runs the exit criterion against
   the real services and a real Postgres, not a fake.
+- Files go to `POST /api/sync/uploads`, separately from the mutation that refers to
+  them, and the **server mints the storage key** — a hash of tenant, device and the
+  device's blob id. That makes a retried upload land in the same place (which is what
+  lets `{ $blob: id }` resolve), keeps one tenant from naming another's file, and means
+  nothing a device sends ever reaches the filesystem as a path segment. An upload never
+  overwrites: the same key with different bytes is refused with 409, because replacing
+  a photo a certificate already cites is the one thing this must not do.
+- `FilesystemEvidenceStore` is for development and CI. Production needs object storage;
+  `EvidenceStore` is the three-method seam it slots into. The upload endpoint's size cap
+  is advisory — `formData()` buffers first — so a body limit at the edge is required.
 - `MemorySyncStorage` is a reference implementation and **not durable**. The engineer app
   must use SQLite via `expo-sqlite`; shipping the memory adapter would lose work.
 - Backoff survives a restart, so the host must call `resume()` on a connectivity change or

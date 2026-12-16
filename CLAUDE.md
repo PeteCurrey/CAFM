@@ -69,7 +69,8 @@ apps/web/src/server/audit.ts    append-only audit events
 apps/web/src/server/references.ts  reference numbers, from a counter not count(*)
 apps/web/src/server/services/   jobs, visits, tasks, forms, evidence, SLA, scan resolution
 apps/web/src/server/sync/       what a handset may push, and applying it exactly once
-apps/web/src/app/api/sync/      POST /api/sync — the endpoint the engineer app talks to
+apps/web/src/server/storage/    where evidence bytes live; the key is ours, never theirs
+apps/web/src/app/api/sync/      POST /api/sync and /api/sync/uploads, for the engineer app
 apps/web/src/server/queries/    read models for the office; DTOs, never Prisma rows
 apps/web/src/app/(app)/         the office screens, server-rendered
 apps/web/src/components/        the shared visual vocabulary
