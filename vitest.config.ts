@@ -14,6 +14,8 @@ export default defineConfig({
       // package exports. Map every subpath to the file itself.
       { find: /^@cafm\/domain\/(.+)$/, replacement: r('./packages/domain/src/$1.ts') },
       { find: /^@cafm\/domain$/, replacement: r('./packages/domain/src/index.ts') },
+      { find: /^@cafm\/sync\/(.+)$/, replacement: r('./packages/sync/src/$1.ts') },
+      { find: /^@cafm\/sync$/, replacement: r('./packages/sync/src/index.ts') },
     ],
   },
   test: {

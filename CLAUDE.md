@@ -40,6 +40,11 @@ These are the rules that are expensive to retrofit. Break one and the review sto
     `normaliseIdentifier`** in `packages/domain/src/scanning.ts` — never by hand, and never
     against `assetTag` or `qrToken` directly. A hand-written normalised value is a scan
     that silently never matches. See `docs/decisions/0004-hardware-scanner-support.md`.
+12. **Anything a device can send is idempotent on the mutation id.** Sync delivery is
+    at-least-once by construction: a handset can be killed after the server commits and
+    before it records that it did, so it re-sends. A handler that is not idempotent will
+    duplicate an engineer's work, and the duplicate will be a certificate or a charge.
+    See `docs/decisions/0005-offline-sync.md`.
 
 ## Design
 
@@ -74,6 +79,9 @@ packages/domain/src/costing.ts    cost lines and job margin
 packages/domain/src/permissions.ts  roles → permissions
 packages/domain/src/scanning.ts   decoding scans, and which scan sources a handset has
 packages/domain/tests/            pure-function tests; exhaustive by design
+packages/sync/src/engine.ts       the offline outbox: ordered streams, backoff, parking
+packages/sync/src/types.ts        the storage and transport seams the app implements
+packages/sync/tests/offline-job.test.ts  the Phase 2 exit criterion, as a test
 ```
 
 Relative imports inside `apps/web` carry **no file extension** — `from './db'`, not
@@ -89,6 +97,12 @@ It also carries **no DOM lib and no `@types`**, on purpose: the Expo app has nei
 rules out browser globals a server would let you get away with — `URL` especially, whose
 React Native implementation is incomplete. Verify with `npm run typecheck`, which covers
 every workspace; `tsc -p apps/web` alone will not catch it.
+
+`packages/sync` is held to the same bar and for the same reason, with one addition: it owns
+no timer and reads no clock. The host calls `flush()`; `now()` is injected. That is what
+makes every sync test deterministic without fake timers, and it is worth protecting.
+`MemorySyncStorage` is a reference implementation — the engineer app uses `expo-sqlite`,
+because the memory adapter is not durable and durability is the whole promise.
 
 ## Commands
 
