@@ -2,6 +2,7 @@ import { config } from 'dotenv';
 import { PrismaClient } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { dueAt, type CoverageCalendar } from '@cafm/domain/coverage';
+import { normaliseIdentifier } from '@cafm/domain/scanning';
 import type { JobPriority, JobStatus, JobType, VisitOutcome, VisitStatus } from '../generated/prisma/enums';
 import { recomputeSlaTargets } from '../src/server/services/sla';
 
@@ -354,13 +355,76 @@ async function main() {
 
   // AHU filters as child plant, to exercise the hierarchy.
   const ahu = assets.find((a) => a.categoryCode === 'air-handling-unit')!;
-  await prisma.asset.create({
+  const ahuFilters = await prisma.asset.create({
     data: {
       orgId: entirefm.id, siteId: leeds.id, parentId: ahu.id,
       name: 'AHU 1 — supply filter bank', categoryCode: 'filter', criticality: 'LOW',
       assetTag: 'NRG-LDS-AHU-01-F1',
     },
   });
+
+  // ── What an engineer can actually scan ────────────────────────────────────
+  //
+  // A hardware imager reads whatever is physically stuck to the plant, which is rarely
+  // our own QR. These rows are the interesting resolution cases, so that scanning can be
+  // exercised in the running application rather than only in tests.
+  const identifier = (
+    assetId: string,
+    kind: 'QR_TOKEN' | 'CLIENT_TAG' | 'BARCODE' | 'NFC_TAG' | 'SERIAL' | 'GTIN',
+    value: string,
+    extra: { isPrimary?: boolean; symbology?: string; archivedAt?: Date; notes?: string } = {},
+  ) =>
+    prisma.assetIdentifier.create({
+      data: {
+        orgId: entirefm.id,
+        assetId,
+        kind,
+        value,
+        // Always via the domain helper: a hand-written normalised value is a scan that
+        // silently never matches.
+        normalisedValue: normaliseIdentifier(value),
+        ...extra,
+      },
+    });
+
+  const byTag = (tag: string) => assets.find((a) => a.assetTag === tag)!;
+  const panel = byTag('NRG-LDS-FA-01');
+  const lift = byTag('NRG-LDS-LIFT-01');
+  const calorifier = byTag('NRG-LDS-HWS-01');
+
+  await Promise.all([
+    // The ordinary case: every asset carries the client's tag and our QR.
+    ...assets.map((a) =>
+      identifier(a.id, 'CLIENT_TAG', a.assetTag!, { isPrimary: true, symbology: ']A0' }),
+    ),
+    ...assets.map((a) => identifier(a.id, 'QR_TOKEN', a.qrToken!, { symbology: ']Q3' })),
+    identifier(ahuFilters.id, 'CLIENT_TAG', ahuFilters.assetTag!, { isPrimary: true }),
+
+    // Manufacturer plates. A serial names the unit; it is still not unique to us, because
+    // two manufacturers can issue the same one.
+    identifier(lift.id, 'SERIAL', 'KM-2019-884213', { symbology: ']d2' }),
+    identifier(ahu.id, 'SERIAL', 'TRX-XC-2019-04417', { symbology: ']d2' }),
+
+    // The same product code on the AHU and its filter bank: a GTIN names a model, never a
+    // unit, so scanning it must ask which rather than pick one.
+    identifier(ahu.id, 'GTIN', '05012345678900'),
+    identifier(ahuFilters.id, 'GTIN', '05012345678900'),
+
+    // Plant-room labels get painted over; an NFC disc survives.
+    identifier(panel.id, 'NFC_TAG', '04A2B3C4D5E680', {
+      notes: 'NTAG213 disc on the panel door, fitted 2024.',
+    }),
+
+    // A tag from the client's previous CAFM, replaced at mobilisation. Kept, so a scan of
+    // it explains itself instead of reporting no such asset.
+    identifier(panel.id, 'CLIENT_TAG', 'OLD-FA-0001', {
+      archivedAt: new Date('2025-03-01T00:00:00Z'),
+      notes: 'Superseded by NRG-LDS-FA-01 at mobilisation.',
+    }),
+
+    // A legacy Code 39 barcode, upper case because that symbology carries nothing else.
+    identifier(calorifier.id, 'BARCODE', 'HWS-PLANT-0042', { symbology: ']A0' }),
+  ]);
 
   // ── Maintenance regimes (in-house; SFG20 arrives via Facilities-iQ in Phase 3) ──
   interface RegimeTaskSpec {
@@ -820,6 +884,7 @@ async function main() {
     users: await prisma.user.count(),
     sites: await prisma.site.count(),
     assets: await prisma.asset.count(),
+    assetIdentifiers: await prisma.assetIdentifier.count(),
     regimeTasks: await prisma.maintenanceRegimeTask.count(),
     ppmSchedules: await prisma.ppmSchedule.count(),
     jobs: await prisma.job.count(),

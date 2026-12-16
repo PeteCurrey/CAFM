@@ -10,3 +10,4 @@ export * from './coverage.js';
 export * from './ppm.js';
 export * from './costing.js';
 export * from './permissions.js';
+export * from './scanning.js';

@@ -41,10 +41,17 @@ beforeAll(async () => {
         addressLine1: '1 Test Street', postcode: 'AB1 2CD',
       },
     });
-    await adminDb.asset.create({
+    const asset = await adminDb.asset.create({
       data: {
         orgId, siteId: site.id, name: `${label} Fire Panel`,
         categoryCode: 'fire-alarm-system', isStatutory: true,
+      },
+    });
+    // Both tenants deliberately use the same tag text: scanning it must never cross over.
+    await adminDb.assetIdentifier.create({
+      data: {
+        orgId, assetId: asset.id, kind: 'CLIENT_TAG',
+        value: 'FA-01', normalisedValue: 'FA-01',
       },
     });
     await adminDb.job.create({
@@ -76,7 +83,7 @@ describe('withTenant', () => {
     // The failure mode this guards: a developer writes `db.job.findMany()` with no
     // tenant predicate. Without RLS that is a cross-tenant leak; with it, the query is
     // simply empty of other tenants' rows.
-    for (const model of ['client', 'site', 'asset', 'job'] as const) {
+    for (const model of ['client', 'site', 'asset', 'assetIdentifier', 'job'] as const) {
       const rows = (await withTenant(ENTIREFM, (db) =>
         (db[model] as { findMany: () => Promise<{ orgId: string }[]> }).findMany(),
       )) as { orgId: string }[];

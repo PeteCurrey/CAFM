@@ -28,72 +28,73 @@ enum OrgStatus {
 
 /// The tenant. Every other tenant-owned row points here.
 model Organisation {
-  id           String    @id @default(uuid()) @db.Uuid
-  slug         String    @unique
-  name         String
-  legalName    String?
-  status       OrgStatus @default(TRIAL)
+  id         String    @id @default(uuid()) @db.Uuid
+  slug       String    @unique
+  name       String
+  legalName  String?
+  status     OrgStatus @default(TRIAL)
   /// IANA zone used for all SLA/PPM date arithmetic for this tenant.
-  timezone     String    @default("Europe/London")
+  timezone   String    @default("Europe/London")
   /// ISO 4217. Pricing and invoicing currency.
-  currency     String    @default("GBP")
-  vatNumber    String?
-  vatRate      Decimal   @default("20.00") @db.Decimal(5, 2)
+  currency   String    @default("GBP")
+  vatNumber  String?
+  vatRate    Decimal   @default("20.00") @db.Decimal(5, 2)
   /// Prefix for human-facing reference numbers, e.g. "EFM" -> EFM-J-2026-00001
-  refPrefix    String    @default("JOB")
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  archivedAt   DateTime?
+  refPrefix  String    @default("JOB")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  archivedAt DateTime?
 
-  memberships        Membership[]
-  teams              Team[]
-  skills             Skill[]
-  certifications     Certification[]
-  clients            Client[]
-  sites              Site[]
-  buildings          Building[]
-  spaces             Space[]
-  assets             Asset[]
-  meterReadings      MeterReading[]
-  contracts          Contract[]
-  serviceLevels      ServiceLevel[]
-  coverageCalendars  CoverageCalendar[]
-  rateCards          RateCard[]
-  rateCardLines      RateCardLine[]
-  pricebookItems     PricebookItem[]
-  requests           Request[]
-  jobs               Job[]
-  visits             Visit[]
-  visitAssignments   VisitAssignment[]
-  tasks              Task[]
-  slaClockStops      SlaClockStop[]
-  formTemplates      FormTemplate[]
-  formResponses      FormResponse[]
-  evidence           Evidence[]
-  regimes            MaintenanceRegime[]
-  regimeTasks        MaintenanceRegimeTask[]
-  ppmSchedules       PpmSchedule[]
-  complianceReqs     ComplianceRequirement[]
-  complianceRecords  ComplianceRecord[]
-  certificates       Certificate[]
-  quotes             Quote[]
-  quoteRevisions     QuoteRevision[]
-  purchaseOrders     PurchaseOrder[]
-  supplierInvoices   SupplierInvoice[]
-  timeEntries        TimeEntry[]
-  partUsages         PartUsage[]
-  parts              Part[]
-  expenses           Expense[]
-  costLines          CostLine[]
-  invoices           Invoice[]
-  invoiceLines       InvoiceLine[]
-  payments           Payment[]
-  suppliers          Supplier[]
-  subcontractors     Subcontractor[]
-  auditEvents        AuditEvent[]
-  aiActions          AIAction[]
-  notifications      Notification[]
-  numberSequences    NumberSequence[]
+  memberships       Membership[]
+  teams             Team[]
+  skills            Skill[]
+  certifications    Certification[]
+  clients           Client[]
+  sites             Site[]
+  buildings         Building[]
+  spaces            Space[]
+  assets            Asset[]
+  meterReadings     MeterReading[]
+  contracts         Contract[]
+  serviceLevels     ServiceLevel[]
+  coverageCalendars CoverageCalendar[]
+  rateCards         RateCard[]
+  rateCardLines     RateCardLine[]
+  pricebookItems    PricebookItem[]
+  requests          Request[]
+  jobs              Job[]
+  visits            Visit[]
+  visitAssignments  VisitAssignment[]
+  tasks             Task[]
+  slaClockStops     SlaClockStop[]
+  formTemplates     FormTemplate[]
+  formResponses     FormResponse[]
+  evidence          Evidence[]
+  regimes           MaintenanceRegime[]
+  regimeTasks       MaintenanceRegimeTask[]
+  ppmSchedules      PpmSchedule[]
+  complianceReqs    ComplianceRequirement[]
+  complianceRecords ComplianceRecord[]
+  certificates      Certificate[]
+  quotes            Quote[]
+  quoteRevisions    QuoteRevision[]
+  purchaseOrders    PurchaseOrder[]
+  supplierInvoices  SupplierInvoice[]
+  timeEntries       TimeEntry[]
+  partUsages        PartUsage[]
+  parts             Part[]
+  expenses          Expense[]
+  costLines         CostLine[]
+  invoices          Invoice[]
+  invoiceLines      InvoiceLine[]
+  payments          Payment[]
+  suppliers         Supplier[]
+  subcontractors    Subcontractor[]
+  auditEvents       AuditEvent[]
+  aiActions         AIAction[]
+  notifications     Notification[]
+  numberSequences   NumberSequence[]
+  assetIdentifiers  AssetIdentifier[]
 
   @@map("organisation")
 }
@@ -101,16 +102,16 @@ model Organisation {
 /// A person. One identity may hold memberships in several organisations
 /// (a subcontractor working for two FM companies, for example).
 model User {
-  id          String    @id @default(uuid()) @db.Uuid
-  email       String    @unique
-  name        String
-  phone       String?
-  avatarUrl   String?
+  id         String    @id @default(uuid()) @db.Uuid
+  email      String    @unique
+  name       String
+  phone      String?
+  avatarUrl  String?
   /// Set when the identity provider confirms the address.
-  verifiedAt  DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  archivedAt  DateTime?
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  archivedAt DateTime?
 
   memberships      Membership[]
   certifications   Certification[]
@@ -144,27 +145,27 @@ enum MembershipRole {
 /// Who you are *here*, and what you may do. Separating this from User is what lets a
 /// client contact and a subcontractor be ordinary identities with a scoped grant.
 model Membership {
-  id        String         @id @default(uuid()) @db.Uuid
-  orgId     String         @db.Uuid
-  org       Organisation   @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  userId    String         @db.Uuid
-  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role      MembershipRole
+  id              String         @id @default(uuid()) @db.Uuid
+  orgId           String         @db.Uuid
+  org             Organisation   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId          String         @db.Uuid
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role            MembershipRole
   /// Additional fine-grained grants beyond the role, e.g. "invoice.approve".
-  scopes    String[]       @default([])
+  scopes          String[]       @default([])
   /// For CLIENT memberships: restricts visibility to these clients.
-  clientId  String?        @db.Uuid
-  client    Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId        String?        @db.Uuid
+  client          Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
   /// For SUBCONTRACTOR memberships.
-  subcontractorId String?  @db.Uuid
-  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
-  isActive  Boolean        @default(true)
-  invitedAt DateTime       @default(now())
-  joinedAt  DateTime?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  subcontractorId String?        @db.Uuid
+  subcontractor   Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
+  isActive        Boolean        @default(true)
+  invitedAt       DateTime       @default(now())
+  joinedAt        DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
-  teams      TeamMember[]
+  teams       TeamMember[]
   skillGrants MembershipSkill[]
 
   @@unique([orgId, userId])
@@ -204,16 +205,16 @@ model TeamMember {
 
 /// A capability, e.g. "F-Gas Cat 1", "Gas Safe - Commercial Boilers", "IPAF 3a".
 model Skill {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  code       String
-  name       String
+  id                    String       @id @default(uuid()) @db.Uuid
+  orgId                 String       @db.Uuid
+  org                   Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  code                  String
+  name                  String
   /// When true, a visit requiring this skill cannot be closed by someone whose
   /// matching certification has lapsed.
-  requiresCertification Boolean @default(false)
-  createdAt  DateTime     @default(now())
-  archivedAt DateTime?
+  requiresCertification Boolean      @default(false)
+  createdAt             DateTime     @default(now())
+  archivedAt            DateTime?
 
   grants         MembershipSkill[]
   certifications Certification[]
@@ -238,22 +239,22 @@ model MembershipSkill {
 
 /// Evidence that a person holds a skill, with the expiry that makes it enforceable.
 model Certification {
-  id          String       @id @default(uuid()) @db.Uuid
-  orgId       String       @db.Uuid
-  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  userId      String       @db.Uuid
-  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  skillId     String?      @db.Uuid
-  skill       Skill?       @relation(fields: [skillId], references: [id], onDelete: SetNull)
-  name        String
-  issuer      String?
-  reference   String?
-  issuedOn    DateTime?    @db.Date
-  expiresOn   DateTime?    @db.Date
-  documentId  String?      @db.Uuid
-  document    Evidence?    @relation(fields: [documentId], references: [id], onDelete: SetNull)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id         String       @id @default(uuid()) @db.Uuid
+  orgId      String       @db.Uuid
+  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId     String       @db.Uuid
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId    String?      @db.Uuid
+  skill      Skill?       @relation(fields: [skillId], references: [id], onDelete: SetNull)
+  name       String
+  issuer     String?
+  reference  String?
+  issuedOn   DateTime?    @db.Date
+  expiresOn  DateTime?    @db.Date
+  documentId String?      @db.Uuid
+  document   Evidence?    @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
 
   issuedCertificates Certificate[] @relation("IssuerCompetency")
 
@@ -267,31 +268,31 @@ model Certification {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Client {
-  id          String       @id @default(uuid()) @db.Uuid
-  orgId       String       @db.Uuid
-  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  name        String
-  reference   String?
+  id               String       @id @default(uuid()) @db.Uuid
+  orgId            String       @db.Uuid
+  org              Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name             String
+  reference        String?
   /// Registered billing address.
-  billingAddress Json?
-  accountsEmail  String?
+  billingAddress   Json?
+  accountsEmail    String?
   /// Days from invoice date to due date.
-  paymentTermsDays Int     @default(30)
-  creditLimit Decimal?     @db.Decimal(12, 2)
-  portalEnabled Boolean    @default(false)
-  notes       String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  archivedAt  DateTime?
+  paymentTermsDays Int          @default(30)
+  creditLimit      Decimal?     @db.Decimal(12, 2)
+  portalEnabled    Boolean      @default(false)
+  notes            String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  archivedAt       DateTime?
 
-  sites        Site[]
-  contracts    Contract[]
-  requests     Request[]
-  jobs         Job[]
-  quotes       Quote[]
-  invoices     Invoice[]
-  memberships  Membership[]
-  contacts     ClientContact[]
+  sites       Site[]
+  contracts   Contract[]
+  requests    Request[]
+  jobs        Job[]
+  quotes      Quote[]
+  invoices    Invoice[]
+  memberships Membership[]
+  contacts    ClientContact[]
 
   @@unique([orgId, name])
   @@index([orgId])
@@ -314,25 +315,25 @@ model ClientContact {
 }
 
 model Site {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  clientId   String       @db.Uuid
-  client     Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  name       String
-  reference  String?
+  id           String       @id @default(uuid()) @db.Uuid
+  orgId        String       @db.Uuid
+  org          Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  clientId     String       @db.Uuid
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  name         String
+  reference    String?
   addressLine1 String
   addressLine2 String?
-  city       String?
-  postcode   String
-  country    String       @default("GB")
-  latitude   Float?
-  longitude  Float?
+  city         String?
+  postcode     String
+  country      String       @default("GB")
+  latitude     Float?
+  longitude    Float?
   /// Site-level access notes: key safe codes, induction requirements, parking.
-  accessNotes String?
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
-  archivedAt DateTime?
+  accessNotes  String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  archivedAt   DateTime?
 
   buildings      Building[]
   assets         Asset[]
@@ -348,18 +349,18 @@ model Site {
 }
 
 model Building {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  siteId     String       @db.Uuid
-  site       Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  name       String
-  reference  String?
-  floors     Int?
-  grossInternalAreaM2 Decimal? @db.Decimal(12, 2)
-  yearBuilt  Int?
-  createdAt  DateTime     @default(now())
-  archivedAt DateTime?
+  id                  String       @id @default(uuid()) @db.Uuid
+  orgId               String       @db.Uuid
+  org                 Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  siteId              String       @db.Uuid
+  site                Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  name                String
+  reference           String?
+  floors              Int?
+  grossInternalAreaM2 Decimal?     @db.Decimal(12, 2)
+  yearBuilt           Int?
+  createdAt           DateTime     @default(now())
+  archivedAt          DateTime?
 
   spaces Space[]
   assets Asset[]
@@ -402,45 +403,46 @@ enum Criticality {
 }
 
 model Asset {
-  id            String       @id @default(uuid()) @db.Uuid
-  orgId         String       @db.Uuid
-  org           Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  siteId        String       @db.Uuid
-  site          Site         @relation(fields: [siteId], references: [id], onDelete: Restrict)
-  buildingId    String?      @db.Uuid
-  building      Building?    @relation(fields: [buildingId], references: [id], onDelete: SetNull)
-  spaceId       String?      @db.Uuid
-  space         Space?       @relation(fields: [spaceId], references: [id], onDelete: SetNull)
+  id         String       @id @default(uuid()) @db.Uuid
+  orgId      String       @db.Uuid
+  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  siteId     String       @db.Uuid
+  site       Site         @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  buildingId String?      @db.Uuid
+  building   Building?    @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  spaceId    String?      @db.Uuid
+  space      Space?       @relation(fields: [spaceId], references: [id], onDelete: SetNull)
   /// Composite plant: an AHU owns its filters and belts; a lift owns its controller.
-  parentId      String?      @db.Uuid
-  parent        Asset?       @relation("AssetHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
-  children      Asset[]      @relation("AssetHierarchy")
+  parentId   String?      @db.Uuid
+  parent     Asset?       @relation("AssetHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children   Asset[]      @relation("AssetHierarchy")
 
   /// Tag the client knows it by; unique within the tenant where present.
-  assetTag      String?
-  name          String
+  assetTag          String?
+  name              String
   /// Classification used to attach maintenance regimes, e.g. "fire-alarm-system".
-  categoryCode  String
-  make          String?
-  model         String?
-  serialNumber  String?
-  locationNote  String?
-  installedOn   DateTime?    @db.Date
-  warrantyEndsOn DateTime?   @db.Date
+  categoryCode      String
+  make              String?
+  model             String?
+  serialNumber      String?
+  locationNote      String?
+  installedOn       DateTime?   @db.Date
+  warrantyEndsOn    DateTime?   @db.Date
   expectedLifeYears Int?
-  replacementCost Decimal?   @db.Decimal(12, 2)
+  replacementCost   Decimal?    @db.Decimal(12, 2)
   /// 1 (as new) to 5 (end of life), per the usual FM condition grading.
-  conditionGrade Int?
-  criticality   Criticality  @default(MEDIUM)
+  conditionGrade    Int?
+  criticality       Criticality @default(MEDIUM)
   /// True where a statutory duty attaches (LOLER, L8, BS 5839 and so on).
-  isStatutory   Boolean      @default(false)
-  status        AssetStatus  @default(OPERATIONAL)
-  qrToken       String?      @unique
-  notes         String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  archivedAt    DateTime?
+  isStatutory       Boolean     @default(false)
+  status            AssetStatus @default(OPERATIONAL)
+  qrToken           String?     @unique
+  notes             String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  archivedAt        DateTime?
 
+  identifiers    AssetIdentifier[]
   tasks          Task[]
   ppmSchedules   PpmSchedule[]
   meterReadings  MeterReading[]
@@ -457,6 +459,66 @@ model Asset {
 
 /// Run hours, kWh, pressures, temperatures. The basis for condition-based maintenance
 /// and for any ESG figure that has to survive scrutiny.
+/// What an identifier claims to identify. Mirrors `IdentifierKind` in packages/domain.
+enum AssetIdentifierKind {
+  /// Our own QR, encoded as a URL so a client without the app still gets a web page.
+  QR_TOKEN
+  /// The tag the client's own records know the asset by, often from a previous system.
+  CLIENT_TAG
+  /// Any other 1D or 2D code printed on the plant, including a GS1 GIAI.
+  BARCODE
+  /// NFC tag UID or NDEF payload. Survives plant rooms better than a printed label.
+  NFC_TAG
+  /// Passive RFID electronic product code.
+  RFID_EPC
+  /// Manufacturer's serial. Unique to that manufacturer, which is not unique to us.
+  SERIAL
+  /// GS1 product code. Names a model, never a unit.
+  GTIN
+}
+
+/// Everything an engineer could scan to arrive at this asset.
+///
+/// A hardware imager reads whatever is physically stuck to the plant, which is rarely our
+/// own QR: a Code 39 tag from the client's previous CAFM, a manufacturer's DataMatrix, an
+/// NFC disc somebody added later, often several on one AHU. Resolution has to be a single
+/// indexed lookup from "this string came off a scanner" to "this asset", whatever was
+/// read, so the identifiers live in their own table rather than as columns on `asset`.
+///
+/// `Asset.assetTag` and `Asset.qrToken` remain the canonical tag and token for display and
+/// for printing labels. This table is the *lookup* surface, and a row here mirrors them.
+model AssetIdentifier {
+  id              String              @id @default(uuid()) @db.Uuid
+  orgId           String              @db.Uuid
+  org             Organisation        @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  assetId         String              @db.Uuid
+  asset           Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  kind            AssetIdentifierKind
+  /// As printed, for display and for reprinting a label.
+  value           String
+  /// Case-folded, whitespace-collapsed form. The only column a scan is matched against.
+  /// Written by `normaliseIdentifier` in packages/domain — never by hand.
+  normalisedValue String
+  /// AIM symbology the device reported when this was registered, e.g. "]Q3". Diagnostic.
+  symbology       String?
+  /// Set where the identifier is the asset's primary label, the one a survey prints.
+  isPrimary       Boolean             @default(false)
+  notes           String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  /// A tag that fell off or was painted over. Kept, because scan history refers to it and
+  /// because a client asking "why did this stop scanning" deserves an answer.
+  archivedAt      DateTime?
+
+  /// One row per reading of one code. Two assets may legitimately share a GTIN or a
+  /// serial, so ambiguity is resolved in the service, not prevented here.
+  @@unique([orgId, kind, normalisedValue, assetId])
+  /// The scan path: every candidate from one scan resolves through this index.
+  @@index([orgId, normalisedValue])
+  @@index([orgId, assetId])
+  @@map("asset_identifier")
+}
+
 model MeterReading {
   id        String       @id @default(uuid()) @db.Uuid
   orgId     String       @db.Uuid
@@ -499,32 +561,32 @@ enum ContractStatus {
 }
 
 model Contract {
-  id            String         @id @default(uuid()) @db.Uuid
-  orgId         String         @db.Uuid
-  org           Organisation   @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  clientId      String         @db.Uuid
-  client        Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  reference     String
-  name          String
-  status        ContractStatus @default(DRAFT)
-  startsOn      DateTime       @db.Date
-  endsOn        DateTime?      @db.Date
+  id                 String            @id @default(uuid()) @db.Uuid
+  orgId              String            @db.Uuid
+  org                Organisation      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  clientId           String            @db.Uuid
+  client             Client            @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  reference          String
+  name               String
+  status             ContractStatus    @default(DRAFT)
+  startsOn           DateTime          @db.Date
+  endsOn             DateTime?         @db.Date
   /// Date by which a renewal decision must be made. Drives the renewals report.
-  renewalNoticeOn DateTime?    @db.Date
-  billingModel  BillingModel   @default(REACTIVE_ON_APPLICATION)
-  annualValue   Decimal?       @db.Decimal(12, 2)
+  renewalNoticeOn    DateTime?         @db.Date
+  billingModel       BillingModel      @default(REACTIVE_ON_APPLICATION)
+  annualValue        Decimal?          @db.Decimal(12, 2)
   /// Periodic charge for FIXED_PPM contracts.
-  periodicCharge Decimal?      @db.Decimal(12, 2)
+  periodicCharge     Decimal?          @db.Decimal(12, 2)
   /// MONTHLY | QUARTERLY | ANNUAL
-  billingPeriod String?
-  coverageCalendarId String?   @db.Uuid
-  coverageCalendar CoverageCalendar? @relation(fields: [coverageCalendarId], references: [id], onDelete: SetNull)
-  rateCardId    String?        @db.Uuid
-  rateCard      RateCard?      @relation(fields: [rateCardId], references: [id], onDelete: SetNull)
-  notes         String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  archivedAt    DateTime?
+  billingPeriod      String?
+  coverageCalendarId String?           @db.Uuid
+  coverageCalendar   CoverageCalendar? @relation(fields: [coverageCalendarId], references: [id], onDelete: SetNull)
+  rateCardId         String?           @db.Uuid
+  rateCard           RateCard?         @relation(fields: [rateCardId], references: [id], onDelete: SetNull)
+  notes              String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  archivedAt         DateTime?
 
   sites         ContractSite[]
   serviceLevels ServiceLevel[]
@@ -554,16 +616,16 @@ model ContractSite {
 /// against wall-clock hours — that is the difference between an SLA report the client
 /// accepts and one they disprove.
 model CoverageCalendar {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  name      String
-  timezone  String       @default("Europe/London")
+  id           String       @id @default(uuid()) @db.Uuid
+  orgId        String       @db.Uuid
+  org          Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name         String
+  timezone     String       @default("Europe/London")
   /// True for 24/7/365 cover; `windows` is then ignored.
-  isAlwaysOpen Boolean   @default(false)
+  isAlwaysOpen Boolean      @default(false)
   /// Dates excluded from cover (bank holidays, shutdowns), ISO yyyy-mm-dd strings.
-  holidays  String[]     @default([])
-  createdAt DateTime     @default(now())
+  holidays     String[]     @default([])
+  createdAt    DateTime     @default(now())
 
   windows   CoverageWindow[]
   contracts Contract[]
@@ -573,11 +635,11 @@ model CoverageCalendar {
 }
 
 model CoverageWindow {
-  id         String           @id @default(uuid()) @db.Uuid
-  calendarId String           @db.Uuid
-  calendar   CoverageCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  id          String           @id @default(uuid()) @db.Uuid
+  calendarId  String           @db.Uuid
+  calendar    CoverageCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
   /// 1 = Monday … 7 = Sunday (ISO-8601).
-  dayOfWeek  Int
+  dayOfWeek   Int
   /// Minutes from local midnight, e.g. 08:00 = 480.
   startMinute Int
   endMinute   Int
@@ -595,11 +657,11 @@ enum JobPriority {
 
 /// Response / attend / fix targets per priority, in coverage minutes.
 model ServiceLevel {
-  id             String      @id @default(uuid()) @db.Uuid
-  orgId          String      @db.Uuid
+  id             String       @id @default(uuid()) @db.Uuid
+  orgId          String       @db.Uuid
   org            Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  contractId     String      @db.Uuid
-  contract       Contract    @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contractId     String       @db.Uuid
+  contract       Contract     @relation(fields: [contractId], references: [id], onDelete: Cascade)
   priority       JobPriority
   /// Minutes of cover from job receipt to acknowledgement.
   respondMinutes Int?
@@ -607,7 +669,7 @@ model ServiceLevel {
   attendMinutes  Int?
   /// Minutes of cover from job receipt to the fault being rectified.
   fixMinutes     Int?
-  createdAt      DateTime    @default(now())
+  createdAt      DateTime     @default(now())
 
   @@unique([contractId, priority])
   @@index([orgId, contractId])
@@ -619,14 +681,14 @@ model ServiceLevel {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model RateCard {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  name       String
+  id            String       @id @default(uuid()) @db.Uuid
+  orgId         String       @db.Uuid
+  org           Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name          String
   /// Applies from this date; a new card is created rather than edited in place.
-  effectiveFrom DateTime  @db.Date
-  createdAt  DateTime     @default(now())
-  archivedAt DateTime?
+  effectiveFrom DateTime     @db.Date
+  createdAt     DateTime     @default(now())
+  archivedAt    DateTime?
 
   lines     RateCardLine[]
   contracts Contract[]
@@ -645,20 +707,20 @@ enum RateBand {
 }
 
 model RateCardLine {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  rateCardId String       @db.Uuid
-  rateCard   RateCard     @relation(fields: [rateCardId], references: [id], onDelete: Cascade)
+  id             String       @id @default(uuid()) @db.Uuid
+  orgId          String       @db.Uuid
+  org            Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  rateCardId     String       @db.Uuid
+  rateCard       RateCard     @relation(fields: [rateCardId], references: [id], onDelete: Cascade)
   /// e.g. "electrician", "hvac-engineer", "mate"
-  trade      String
-  band       RateBand     @default(STANDARD)
+  trade          String
+  band           RateBand     @default(STANDARD)
   /// What the client is charged per hour.
-  sellPerHour Decimal     @db.Decimal(12, 2)
+  sellPerHour    Decimal      @db.Decimal(12, 2)
   /// What the hour costs us. Margin is meaningless without it.
-  costPerHour Decimal     @db.Decimal(12, 2)
+  costPerHour    Decimal      @db.Decimal(12, 2)
   /// Minimum chargeable duration for a callout.
-  minimumMinutes Int      @default(60)
+  minimumMinutes Int          @default(60)
 
   @@unique([rateCardId, trade, band])
   @@index([orgId, rateCardId])
@@ -667,19 +729,19 @@ model RateCardLine {
 
 /// Materials and schedule-of-rates lines.
 model PricebookItem {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  code       String
-  name       String
-  unit       String       @default("each")
-  costPrice  Decimal      @db.Decimal(12, 2)
-  sellPrice  Decimal      @db.Decimal(12, 2)
+  id          String       @id @default(uuid()) @db.Uuid
+  orgId       String       @db.Uuid
+  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  code        String
+  name        String
+  unit        String       @default("each")
+  costPrice   Decimal      @db.Decimal(12, 2)
+  sellPrice   Decimal      @db.Decimal(12, 2)
   /// Nominal/ledger code passed to the accounting integration.
   nominalCode String?
-  isActive   Boolean      @default(true)
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   parts Part[]
 
@@ -689,14 +751,14 @@ model PricebookItem {
 }
 
 model Supplier {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  name      String
-  email     String?
-  phone     String?
+  id         String       @id @default(uuid()) @db.Uuid
+  orgId      String       @db.Uuid
+  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name       String
+  email      String?
+  phone      String?
   accountRef String?
-  createdAt DateTime     @default(now())
+  createdAt  DateTime     @default(now())
   archivedAt DateTime?
 
   purchaseOrders   PurchaseOrder[]
@@ -708,18 +770,18 @@ model Supplier {
 }
 
 model Subcontractor {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  name      String
-  email     String?
-  phone     String?
-  trades    String[]     @default([])
+  id                 String       @id @default(uuid()) @db.Uuid
+  orgId              String       @db.Uuid
+  org                Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name               String
+  email              String?
+  phone              String?
+  trades             String[]     @default([])
   /// Public liability / employer's liability expiry — blocks assignment when lapsed.
-  insuranceExpiresOn DateTime? @db.Date
-  isApproved Boolean     @default(false)
-  createdAt DateTime     @default(now())
-  archivedAt DateTime?
+  insuranceExpiresOn DateTime?    @db.Date
+  isApproved         Boolean      @default(false)
+  createdAt          DateTime     @default(now())
+  archivedAt         DateTime?
 
   memberships      Membership[]
   visitAssignments VisitAssignment[]
@@ -754,31 +816,31 @@ enum RequestSource {
 
 /// An inbound ask, before anyone has committed to doing it.
 model Request {
-  id          String        @id @default(uuid()) @db.Uuid
-  orgId       String        @db.Uuid
-  org         Organisation  @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  reference   String
-  clientId    String?       @db.Uuid
-  client      Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  siteId      String?       @db.Uuid
-  site        Site?         @relation(fields: [siteId], references: [id], onDelete: SetNull)
-  source      RequestSource @default(PORTAL)
+  id             String        @id @default(uuid()) @db.Uuid
+  orgId          String        @db.Uuid
+  org            Organisation  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  reference      String
+  clientId       String?       @db.Uuid
+  client         Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  siteId         String?       @db.Uuid
+  site           Site?         @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  source         RequestSource @default(PORTAL)
   /// The client's own work-order reference where this arrived from their CAFM.
-  externalRef String?
-  title       String
-  description String
-  reportedBy  String?
-  contactPhone String?
-  contactEmail String?
-  status      RequestStatus @default(NEW)
+  externalRef    String?
+  title          String
+  description    String
+  reportedBy     String?
+  contactPhone   String?
+  contactEmail   String?
+  status         RequestStatus @default(NEW)
   rejectedReason String?
-  duplicateOfId String?     @db.Uuid
-  duplicateOf Request?      @relation("RequestDuplicate", fields: [duplicateOfId], references: [id], onDelete: SetNull)
-  duplicates  Request[]     @relation("RequestDuplicate")
-  receivedAt  DateTime      @default(now())
-  triagedAt   DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  duplicateOfId  String?       @db.Uuid
+  duplicateOf    Request?      @relation("RequestDuplicate", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates     Request[]     @relation("RequestDuplicate")
+  receivedAt     DateTime      @default(now())
+  triagedAt      DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   jobs Job[]
 
@@ -819,64 +881,64 @@ enum JobType {
 
 /// The commercial unit of work: what we owe the client, and what we bill.
 model Job {
-  id          String       @id @default(uuid()) @db.Uuid
-  orgId       String       @db.Uuid
-  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  reference   String
-  clientId    String       @db.Uuid
-  client      Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  siteId      String       @db.Uuid
-  site        Site         @relation(fields: [siteId], references: [id], onDelete: Restrict)
-  contractId  String?      @db.Uuid
-  contract    Contract?    @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  assetId     String?      @db.Uuid
-  asset       Asset?       @relation(fields: [assetId], references: [id], onDelete: SetNull)
-  requestId   String?      @db.Uuid
-  request     Request?     @relation(fields: [requestId], references: [id], onDelete: SetNull)
-  ppmScheduleId String?    @db.Uuid
-  ppmSchedule PpmSchedule? @relation(fields: [ppmScheduleId], references: [id], onDelete: SetNull)
+  id            String       @id @default(uuid()) @db.Uuid
+  orgId         String       @db.Uuid
+  org           Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  reference     String
+  clientId      String       @db.Uuid
+  client        Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  siteId        String       @db.Uuid
+  site          Site         @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  contractId    String?      @db.Uuid
+  contract      Contract?    @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  assetId       String?      @db.Uuid
+  asset         Asset?       @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  requestId     String?      @db.Uuid
+  request       Request?     @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  ppmScheduleId String?      @db.Uuid
+  ppmSchedule   PpmSchedule? @relation(fields: [ppmScheduleId], references: [id], onDelete: SetNull)
 
   title       String
   description String?
-  type        JobType      @default(REACTIVE)
-  priority    JobPriority  @default(P3_ROUTINE)
-  status      JobStatus    @default(OPEN)
+  type        JobType     @default(REACTIVE)
+  priority    JobPriority @default(P3_ROUTINE)
+  status      JobStatus   @default(OPEN)
 
   /// When the SLA clock starts. Not createdAt — a job raised from a request inherits
   /// the request's receipt time.
-  slaStartAt   DateTime
-  respondDueAt DateTime?
-  attendDueAt  DateTime?
-  fixDueAt     DateTime?
-  respondedAt  DateTime?
+  slaStartAt      DateTime
+  respondDueAt    DateTime?
+  attendDueAt     DateTime?
+  fixDueAt        DateTime?
+  respondedAt     DateTime?
   /// First engineer arrival across all visits.
-  attendedAt   DateTime?
-  fixedAt      DateTime?
-  completedAt  DateTime?
-  approvedAt   DateTime?
-  cancelledAt  DateTime?
+  attendedAt      DateTime?
+  fixedAt         DateTime?
+  completedAt     DateTime?
+  approvedAt      DateTime?
+  cancelledAt     DateTime?
   cancelledReason String?
 
   /// Denormalised for list views and reporting; recomputed on visit/cost change.
-  costTotal    Decimal      @default("0.00") @db.Decimal(12, 2)
-  chargeTotal  Decimal      @default("0.00") @db.Decimal(12, 2)
+  costTotal   Decimal @default("0.00") @db.Decimal(12, 2)
+  chargeTotal Decimal @default("0.00") @db.Decimal(12, 2)
 
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  visits       Visit[]
-  tasks        Task[]
-  clockStops   SlaClockStop[]
-  timeEntries  TimeEntry[]
-  partUsages   PartUsage[]
-  expenses     Expense[]
-  costLines    CostLine[]
-  invoiceLines InvoiceLine[]
-  quotes       Quote[]
-  purchaseOrders PurchaseOrder[]
-  certificates Certificate[]
-  formResponses FormResponse[]
-  evidence     Evidence[]
+  visits            Visit[]
+  tasks             Task[]
+  clockStops        SlaClockStop[]
+  timeEntries       TimeEntry[]
+  partUsages        PartUsage[]
+  expenses          Expense[]
+  costLines         CostLine[]
+  invoiceLines      InvoiceLine[]
+  quotes            Quote[]
+  purchaseOrders    PurchaseOrder[]
+  certificates      Certificate[]
+  formResponses     FormResponse[]
+  evidence          Evidence[]
   complianceRecords ComplianceRecord[]
 
   @@unique([orgId, reference])
@@ -911,33 +973,33 @@ enum VisitOutcome {
 /// takes. This is what makes multi-visit work, return visits, two-engineer jobs,
 /// per-visit SLA and honest utilisation possible at all.
 model Visit {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  jobId     String       @db.Uuid
-  job       Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  id       String       @id @default(uuid()) @db.Uuid
+  orgId    String       @db.Uuid
+  org      Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  jobId    String       @db.Uuid
+  job      Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
   /// 1-based, ordered within the job.
-  sequence  Int
-  status    VisitStatus  @default(PLANNED)
+  sequence Int
+  status   VisitStatus  @default(PLANNED)
 
-  plannedStartAt DateTime?
-  plannedEndAt   DateTime?
+  plannedStartAt  DateTime?
+  plannedEndAt    DateTime?
   /// Actual timestamps. Travel is the gap between travelStartedAt and arrivedAt and is
   /// costed separately from on-site time.
   travelStartedAt DateTime?
   arrivedAt       DateTime?
   departedAt      DateTime?
 
-  outcome      VisitOutcome?
-  outcomeNotes String?
+  outcome          VisitOutcome?
+  outcomeNotes     String?
   /// Engineer's recommendation, surfaced to the client and used to raise remedials.
-  recommendation String?
+  recommendation   String?
   /// Captured where the device allowed it; used to corroborate arrival.
   arrivalLatitude  Float?
   arrivalLongitude Float?
 
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   assignments   VisitAssignment[]
   tasks         Task[]
@@ -957,22 +1019,22 @@ model Visit {
 
 /// Who is attending. More than one row where a job needs a mate or a second trade.
 model VisitAssignment {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  visitId   String       @db.Uuid
-  visit     Visit        @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  id              String         @id @default(uuid()) @db.Uuid
+  orgId           String         @db.Uuid
+  org             Organisation   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  visitId         String         @db.Uuid
+  visit           Visit          @relation(fields: [visitId], references: [id], onDelete: Cascade)
   /// Either an internal person…
-  userId    String?      @db.Uuid
-  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId          String?        @db.Uuid
+  user            User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
   /// …or a subcontractor.
-  subcontractorId String? @db.Uuid
-  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
-  isPrimary Boolean      @default(true)
+  subcontractorId String?        @db.Uuid
+  subcontractor   Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
+  isPrimary       Boolean        @default(true)
   /// Trade this person is attending as; selects the rate card line.
-  trade     String?
-  acceptedAt DateTime?
-  createdAt DateTime     @default(now())
+  trade           String?
+  acceptedAt      DateTime?
+  createdAt       DateTime       @default(now())
 
   @@index([orgId, visitId])
   @@index([orgId, userId])
@@ -989,29 +1051,29 @@ enum TaskStatus {
 
 /// A unit of work within a visit, generated from a maintenance regime or a job template.
 model Task {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  jobId     String       @db.Uuid
-  job       Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  visitId   String?      @db.Uuid
-  visit     Visit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
-  assetId   String?      @db.Uuid
-  asset     Asset?       @relation(fields: [assetId], references: [id], onDelete: SetNull)
-  regimeTaskId String?   @db.Uuid
-  regimeTask MaintenanceRegimeTask? @relation(fields: [regimeTaskId], references: [id], onDelete: SetNull)
-  requiredSkillId String? @db.Uuid
-  requiredSkill Skill?   @relation(fields: [requiredSkillId], references: [id], onDelete: SetNull)
+  id              String                 @id @default(uuid()) @db.Uuid
+  orgId           String                 @db.Uuid
+  org             Organisation           @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  jobId           String                 @db.Uuid
+  job             Job                    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  visitId         String?                @db.Uuid
+  visit           Visit?                 @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  assetId         String?                @db.Uuid
+  asset           Asset?                 @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  regimeTaskId    String?                @db.Uuid
+  regimeTask      MaintenanceRegimeTask? @relation(fields: [regimeTaskId], references: [id], onDelete: SetNull)
+  requiredSkillId String?                @db.Uuid
+  requiredSkill   Skill?                 @relation(fields: [requiredSkillId], references: [id], onDelete: SetNull)
 
-  sequence  Int          @default(1)
-  title     String
-  instructions String?
-  status    TaskStatus   @default(PENDING)
+  sequence      Int        @default(1)
+  title         String
+  instructions  String?
+  status        TaskStatus @default(PENDING)
   /// Set where the task was not done, so compliance reporting can show the reason.
   skippedReason String?
-  completedAt DateTime?
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  completedAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
   formResponses FormResponse[]
   evidence      Evidence[]
@@ -1056,19 +1118,19 @@ model SlaClockStop {
 /// A versioned form definition. Never edited in place: a new version is published so a
 /// past response can always be read against the definition it was captured under.
 model FormTemplate {
-  id          String       @id @default(uuid()) @db.Uuid
-  orgId       String       @db.Uuid
-  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  code        String
-  name        String
-  version     Int          @default(1)
+  id              String           @id @default(uuid()) @db.Uuid
+  orgId           String           @db.Uuid
+  org             Organisation     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  code            String
+  name            String
+  version         Int              @default(1)
   /// Typed field definitions; validated by a Zod schema in src/domain/forms.
-  definition  Json
+  definition      Json
   /// Where a completed response produces a certificate, its type.
   certificateType CertificateType?
-  isPublished Boolean      @default(false)
-  publishedAt DateTime?
-  createdAt   DateTime     @default(now())
+  isPublished     Boolean          @default(false)
+  publishedAt     DateTime?
+  createdAt       DateTime         @default(now())
 
   responses FormResponse[]
 
@@ -1078,26 +1140,26 @@ model FormTemplate {
 }
 
 model FormResponse {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  templateId String       @db.Uuid
-  template   FormTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
-  jobId      String?      @db.Uuid
-  job        Job?         @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  visitId    String?      @db.Uuid
-  visit      Visit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
-  taskId     String?      @db.Uuid
-  task       Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  id                String       @id @default(uuid()) @db.Uuid
+  orgId             String       @db.Uuid
+  org               Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  templateId        String       @db.Uuid
+  template          FormTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  jobId             String?      @db.Uuid
+  job               Job?         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  visitId           String?      @db.Uuid
+  visit             Visit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  taskId            String?      @db.Uuid
+  task              Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
   /// Field values keyed by field id, shape governed by the template definition.
-  answers    Json
+  answers           Json
   /// Set once the engineer submits; a response is immutable from then on.
-  submittedAt DateTime?
-  submittedByUserId String? @db.Uuid
+  submittedAt       DateTime?
+  submittedByUserId String?      @db.Uuid
   /// Client-side id, so an offline submission retried after a reconnect is not duplicated.
-  clientMutationId String?
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  clientMutationId  String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   evidence     Evidence[]
   certificates Certificate[]
@@ -1118,35 +1180,35 @@ enum EvidenceKind {
 
 /// Photos, signatures and documents bound to the work they evidence. Immutable once stored.
 model Evidence {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  kind      EvidenceKind
-  jobId     String?      @db.Uuid
-  job       Job?         @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  visitId   String?      @db.Uuid
-  visit     Visit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
-  taskId    String?      @db.Uuid
-  task      Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
-  formResponseId String? @db.Uuid
-  formResponse FormResponse? @relation(fields: [formResponseId], references: [id], onDelete: SetNull)
+  id             String        @id @default(uuid()) @db.Uuid
+  orgId          String        @db.Uuid
+  org            Organisation  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  kind           EvidenceKind
+  jobId          String?       @db.Uuid
+  job            Job?          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  visitId        String?       @db.Uuid
+  visit          Visit?        @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  taskId         String?       @db.Uuid
+  task           Task?         @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  formResponseId String?       @db.Uuid
+  formResponse   FormResponse? @relation(fields: [formResponseId], references: [id], onDelete: SetNull)
   /// Field within the form response this answers, where applicable.
-  formFieldId String?
+  formFieldId    String?
 
-  storageKey String
-  filename   String
-  mimeType   String
-  sizeBytes  Int
+  storageKey        String
+  filename          String
+  mimeType          String
+  sizeBytes         Int
   /// SHA-256 of the stored object. Proves the file has not been swapped.
-  checksum   String?
+  checksum          String?
   /// When the engineer took it, which is not when it synced.
-  capturedAt DateTime?
+  capturedAt        DateTime?
   capturedLatitude  Float?
   capturedLongitude Float?
-  deviceId   String?
-  caption    String?
-  uploadedByUserId String? @db.Uuid
-  createdAt  DateTime     @default(now())
+  deviceId          String?
+  caption           String?
+  uploadedByUserId  String?   @db.Uuid
+  createdAt         DateTime  @default(now())
 
   certifications Certification[]
   certificates   Certificate[]
@@ -1172,21 +1234,21 @@ enum RegimeSource {
 /// A versioned maintenance schedule set. Versioning is what lets you show which revision
 /// a past job was carried out to after SFG20 changes a frequency.
 model MaintenanceRegime {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  source    RegimeSource @default(IN_HOUSE)
+  id             String       @id @default(uuid()) @db.Uuid
+  orgId          String       @db.Uuid
+  org            Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  source         RegimeSource @default(IN_HOUSE)
   /// SFG20 schedule code where applicable, e.g. "SFG20-17-01".
-  code      String
-  name      String
-  version   String
+  code           String
+  name           String
+  version        String
   /// Asset classification this regime applies to.
-  categoryCode String
+  categoryCode   String
   /// Licence reference for audit; SFG20 content is licensed, not reproducible at will.
-  licenceRef String?
+  licenceRef     String?
   synchronisedAt DateTime?
-  isCurrent Boolean      @default(true)
-  createdAt DateTime     @default(now())
+  isCurrent      Boolean      @default(true)
+  createdAt      DateTime     @default(now())
 
   tasks        MaintenanceRegimeTask[]
   ppmSchedules PpmSchedule[]
@@ -1218,24 +1280,24 @@ enum SkillLevel {
 }
 
 model MaintenanceRegimeTask {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  regimeId  String       @db.Uuid
-  regime    MaintenanceRegime @relation(fields: [regimeId], references: [id], onDelete: Cascade)
-  reference String?
-  title     String
-  instructions String?
-  frequency Frequency
+  id               String            @id @default(uuid()) @db.Uuid
+  orgId            String            @db.Uuid
+  org              Organisation      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  regimeId         String            @db.Uuid
+  regime           MaintenanceRegime @relation(fields: [regimeId], references: [id], onDelete: Cascade)
+  reference        String?
+  title            String
+  instructions     String?
+  frequency        Frequency
   /// Days either side of the due date within which completion still counts as on time.
-  toleranceDays Int      @default(0)
-  classification SkillLevel @default(AMBER_OPTIONAL)
+  toleranceDays    Int               @default(0)
+  classification   SkillLevel        @default(AMBER_OPTIONAL)
   /// The standard this derives from, e.g. "BS 5839-1", "L8 ACoP", "LOLER 1998".
-  standard  String?
-  isStatutory Boolean    @default(false)
+  standard         String?
+  isStatutory      Boolean           @default(false)
   estimatedMinutes Int?
-  requiredSkillId String? @db.Uuid
-  requiredSkill Skill?   @relation(fields: [requiredSkillId], references: [id], onDelete: SetNull)
+  requiredSkillId  String?           @db.Uuid
+  requiredSkill    Skill?            @relation(fields: [requiredSkillId], references: [id], onDelete: SetNull)
   formTemplateCode String?
 
   tasks Task[]
@@ -1247,32 +1309,32 @@ model MaintenanceRegimeTask {
 /// A regime applied to an asset (or a whole site) under a contract, with the dates it
 /// is due. Jobs are generated forward from this.
 model PpmSchedule {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  contractId String?      @db.Uuid
-  contract   Contract?    @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  siteId     String       @db.Uuid
-  site       Site         @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  assetId    String?      @db.Uuid
-  asset      Asset?       @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  regimeId   String       @db.Uuid
-  regime     MaintenanceRegime @relation(fields: [regimeId], references: [id], onDelete: Restrict)
-  frequency  Frequency
+  id              String            @id @default(uuid()) @db.Uuid
+  orgId           String            @db.Uuid
+  org             Organisation      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  contractId      String?           @db.Uuid
+  contract        Contract?         @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  siteId          String            @db.Uuid
+  site            Site              @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  assetId         String?           @db.Uuid
+  asset           Asset?            @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  regimeId        String            @db.Uuid
+  regime          MaintenanceRegime @relation(fields: [regimeId], references: [id], onDelete: Restrict)
+  frequency       Frequency
   /// Anchor for the recurrence.
-  startsOn   DateTime     @db.Date
-  endsOn     DateTime?    @db.Date
-  lastCompletedOn DateTime? @db.Date
-  nextDueOn  DateTime?    @db.Date
+  startsOn        DateTime          @db.Date
+  endsOn          DateTime?         @db.Date
+  lastCompletedOn DateTime?         @db.Date
+  nextDueOn       DateTime?         @db.Date
   /// Days ahead of nextDueOn that the job should be raised.
-  leadTimeDays Int        @default(14)
+  leadTimeDays    Int               @default(14)
   /// Days after nextDueOn within which completion still counts as compliant. Statutory
   /// regimes are usually zero; a monthly SFG20 task commonly carries a week or two.
   /// Read by `ppmState`, which is what a client auditor is ultimately looking at.
-  toleranceDays Int       @default(0)
-  isActive   Boolean      @default(true)
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  toleranceDays   Int               @default(0)
+  isActive        Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   jobs Job[]
 
@@ -1284,21 +1346,21 @@ model PpmSchedule {
 
 /// A statutory or contractual obligation attaching to a site or asset.
 model ComplianceRequirement {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  siteId    String?      @db.Uuid
-  site      Site?        @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  assetId   String?      @db.Uuid
-  asset     Asset?       @relation(fields: [assetId], references: [id], onDelete: Cascade)
-  code      String
-  name      String
-  standard  String?
-  frequency Frequency?
-  isStatutory Boolean    @default(true)
+  id          String       @id @default(uuid()) @db.Uuid
+  orgId       String       @db.Uuid
+  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  siteId      String?      @db.Uuid
+  site        Site?        @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  assetId     String?      @db.Uuid
+  asset       Asset?       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  code        String
+  name        String
+  standard    String?
+  frequency   Frequency?
+  isStatutory Boolean      @default(true)
   /// Who carries the duty: us, the client, or a third party.
-  dutyHolder String?
-  createdAt DateTime     @default(now())
+  dutyHolder  String?
+  createdAt   DateTime     @default(now())
 
   records ComplianceRecord[]
 
@@ -1316,21 +1378,21 @@ enum ComplianceOutcome {
 
 /// Evidence that an obligation was discharged on a date.
 model ComplianceRecord {
-  id            String       @id @default(uuid()) @db.Uuid
-  orgId         String       @db.Uuid
-  org           Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  requirementId String       @db.Uuid
+  id            String                @id @default(uuid()) @db.Uuid
+  orgId         String                @db.Uuid
+  org           Organisation          @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  requirementId String                @db.Uuid
   requirement   ComplianceRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
-  jobId         String?      @db.Uuid
-  job           Job?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  certificateId String?      @db.Uuid
-  certificate   Certificate? @relation(fields: [certificateId], references: [id], onDelete: SetNull)
+  jobId         String?               @db.Uuid
+  job           Job?                  @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  certificateId String?               @db.Uuid
+  certificate   Certificate?          @relation(fields: [certificateId], references: [id], onDelete: SetNull)
   outcome       ComplianceOutcome
-  dueOn         DateTime     @db.Date
-  completedOn   DateTime?    @db.Date
-  nextDueOn     DateTime?    @db.Date
+  dueOn         DateTime              @db.Date
+  completedOn   DateTime?             @db.Date
+  nextDueOn     DateTime?             @db.Date
   notes         String?
-  createdAt     DateTime     @default(now())
+  createdAt     DateTime              @default(now())
 
   @@index([orgId, requirementId, dueOn])
   @@index([orgId, outcome])
@@ -1357,34 +1419,34 @@ enum CertificateType {
 /// The artefact a client's auditor asks for. Carries the issuer *and the competency they
 /// held at the time of issue* — which is the part that makes it defensible.
 model Certificate {
-  id          String          @id @default(uuid()) @db.Uuid
-  orgId       String          @db.Uuid
-  org         Organisation    @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  reference   String
-  type        CertificateType
-  assetId     String?         @db.Uuid
-  asset       Asset?          @relation(fields: [assetId], references: [id], onDelete: SetNull)
-  jobId       String?         @db.Uuid
-  job         Job?            @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  visitId     String?         @db.Uuid
-  visit       Visit?          @relation(fields: [visitId], references: [id], onDelete: SetNull)
-  formResponseId String?      @db.Uuid
-  formResponse FormResponse?  @relation(fields: [formResponseId], references: [id], onDelete: SetNull)
+  id             String          @id @default(uuid()) @db.Uuid
+  orgId          String          @db.Uuid
+  org            Organisation    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  reference      String
+  type           CertificateType
+  assetId        String?         @db.Uuid
+  asset          Asset?          @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  jobId          String?         @db.Uuid
+  job            Job?            @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  visitId        String?         @db.Uuid
+  visit          Visit?          @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  formResponseId String?         @db.Uuid
+  formResponse   FormResponse?   @relation(fields: [formResponseId], references: [id], onDelete: SetNull)
 
-  issuedByUserId String?      @db.Uuid
+  issuedByUserId     String?        @db.Uuid
   /// The certification the issuer held when they signed. Snapshotted, not followed,
   /// so that a later lapse does not retrospectively invalidate a valid certificate.
-  issuerCompetencyId String?  @db.Uuid
-  issuerCompetency Certification? @relation("IssuerCompetency", fields: [issuerCompetencyId], references: [id], onDelete: SetNull)
+  issuerCompetencyId String?        @db.Uuid
+  issuerCompetency   Certification? @relation("IssuerCompetency", fields: [issuerCompetencyId], references: [id], onDelete: SetNull)
 
-  issuedOn    DateTime        @db.Date
-  expiresOn   DateTime?       @db.Date
-  passed      Boolean
+  issuedOn   DateTime  @db.Date
+  expiresOn  DateTime? @db.Date
+  passed     Boolean
   /// Defects found, keyed by code; drives remedial job creation.
-  defects     Json?
-  documentId  String?         @db.Uuid
-  document    Evidence?       @relation(fields: [documentId], references: [id], onDelete: SetNull)
-  createdAt   DateTime        @default(now())
+  defects    Json?
+  documentId String?   @db.Uuid
+  document   Evidence? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
 
   complianceRecords ComplianceRecord[]
 
@@ -1408,20 +1470,20 @@ enum QuoteStatus {
 }
 
 model Quote {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  reference  String
-  clientId   String       @db.Uuid
-  client     Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  jobId      String?      @db.Uuid
-  job        Job?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  title      String
-  status     QuoteStatus  @default(DRAFT)
-  currentRevisionId String? @db.Uuid @unique
-  validUntil DateTime?    @db.Date
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  id                String       @id @default(uuid()) @db.Uuid
+  orgId             String       @db.Uuid
+  org               Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  reference         String
+  clientId          String       @db.Uuid
+  client            Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  jobId             String?      @db.Uuid
+  job               Job?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  title             String
+  status            QuoteStatus  @default(DRAFT)
+  currentRevisionId String?      @unique @db.Uuid
+  validUntil        DateTime?    @db.Date
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
   revisions QuoteRevision[]
 
@@ -1431,22 +1493,22 @@ model Quote {
 }
 
 model QuoteRevision {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  quoteId   String       @db.Uuid
-  quote     Quote        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  revision  Int
+  id         String       @id @default(uuid()) @db.Uuid
+  orgId      String       @db.Uuid
+  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  quoteId    String       @db.Uuid
+  quote      Quote        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  revision   Int
   /// Typed line items; see src/domain/pricing for the schema.
-  lines     Json
-  netTotal  Decimal      @db.Decimal(12, 2)
-  vatTotal  Decimal      @db.Decimal(12, 2)
-  grossTotal Decimal     @db.Decimal(12, 2)
+  lines      Json
+  netTotal   Decimal      @db.Decimal(12, 2)
+  vatTotal   Decimal      @db.Decimal(12, 2)
+  grossTotal Decimal      @db.Decimal(12, 2)
   /// Expected cost of delivering this revision, for margin-at-quote.
-  costTotal Decimal      @default("0.00") @db.Decimal(12, 2)
-  notes     String?
-  sentAt    DateTime?
-  createdAt DateTime     @default(now())
+  costTotal  Decimal      @default("0.00") @db.Decimal(12, 2)
+  notes      String?
+  sentAt     DateTime?
+  createdAt  DateTime     @default(now())
 
   @@unique([quoteId, revision])
   @@index([orgId, quoteId])
@@ -1454,17 +1516,17 @@ model QuoteRevision {
 }
 
 model Part {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  pricebookItemId String? @db.Uuid
-  pricebookItem PricebookItem? @relation(fields: [pricebookItemId], references: [id], onDelete: SetNull)
-  code      String
-  name      String
+  id              String         @id @default(uuid()) @db.Uuid
+  orgId           String         @db.Uuid
+  org             Organisation   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  pricebookItemId String?        @db.Uuid
+  pricebookItem   PricebookItem? @relation(fields: [pricebookItemId], references: [id], onDelete: SetNull)
+  code            String
+  name            String
   /// Free stock held, by location where van stock is tracked.
-  quantityOnHand Decimal @default("0") @db.Decimal(12, 3)
-  reorderLevel Decimal?  @db.Decimal(12, 3)
-  createdAt DateTime     @default(now())
+  quantityOnHand  Decimal        @default("0") @db.Decimal(12, 3)
+  reorderLevel    Decimal?       @db.Decimal(12, 3)
+  createdAt       DateTime       @default(now())
 
   usages PartUsage[]
 
@@ -1474,20 +1536,20 @@ model Part {
 }
 
 model PartUsage {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  jobId     String       @db.Uuid
-  job       Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  visitId   String?      @db.Uuid
-  visit     Visit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
-  partId    String?      @db.Uuid
-  part      Part?        @relation(fields: [partId], references: [id], onDelete: SetNull)
+  id          String       @id @default(uuid()) @db.Uuid
+  orgId       String       @db.Uuid
+  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  jobId       String       @db.Uuid
+  job         Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  visitId     String?      @db.Uuid
+  visit       Visit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  partId      String?      @db.Uuid
+  part        Part?        @relation(fields: [partId], references: [id], onDelete: SetNull)
   description String
-  quantity  Decimal      @db.Decimal(12, 3)
-  unitCost  Decimal      @db.Decimal(12, 2)
-  unitSell  Decimal      @db.Decimal(12, 2)
-  createdAt DateTime     @default(now())
+  quantity    Decimal      @db.Decimal(12, 3)
+  unitCost    Decimal      @db.Decimal(12, 2)
+  unitSell    Decimal      @db.Decimal(12, 2)
+  createdAt   DateTime     @default(now())
 
   @@index([orgId, jobId])
   @@map("part_usage")
@@ -1503,28 +1565,28 @@ enum TimeEntryKind {
 /// Labour. Derived from visit timestamps where possible rather than typed by hand,
 /// which is what makes utilisation figures honest.
 model TimeEntry {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  jobId     String       @db.Uuid
-  job       Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  visitId   String?      @db.Uuid
-  visit     Visit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
-  userId    String?      @db.Uuid
-  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
-  kind      TimeEntryKind @default(ON_SITE)
-  trade     String?
-  band      RateBand     @default(STANDARD)
-  startedAt DateTime
-  endedAt   DateTime?
-  minutes   Int
+  id          String        @id @default(uuid()) @db.Uuid
+  orgId       String        @db.Uuid
+  org         Organisation  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  jobId       String        @db.Uuid
+  job         Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  visitId     String?       @db.Uuid
+  visit       Visit?        @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  userId      String?       @db.Uuid
+  user        User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  kind        TimeEntryKind @default(ON_SITE)
+  trade       String?
+  band        RateBand      @default(STANDARD)
+  startedAt   DateTime
+  endedAt     DateTime?
+  minutes     Int
   /// Snapshotted from the rate card at the time of entry so a later rate change does
   /// not rewrite history.
-  costPerHour Decimal?   @db.Decimal(12, 2)
-  sellPerHour Decimal?   @db.Decimal(12, 2)
-  isBillable Boolean     @default(true)
-  approvedAt DateTime?
-  createdAt DateTime     @default(now())
+  costPerHour Decimal?      @db.Decimal(12, 2)
+  sellPerHour Decimal?      @db.Decimal(12, 2)
+  isBillable  Boolean       @default(true)
+  approvedAt  DateTime?
+  createdAt   DateTime      @default(now())
 
   @@index([orgId, jobId])
   @@index([orgId, userId, startedAt])
@@ -1532,21 +1594,21 @@ model TimeEntry {
 }
 
 model Expense {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  jobId     String       @db.Uuid
-  job       Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  visitId   String?      @db.Uuid
-  visit     Visit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
-  category  String
-  description String
-  netAmount Decimal      @db.Decimal(12, 2)
-  vatAmount Decimal      @default("0.00") @db.Decimal(12, 2)
-  isRechargeable Boolean @default(false)
-  rechargeAmount Decimal? @db.Decimal(12, 2)
-  incurredOn DateTime    @db.Date
-  createdAt DateTime     @default(now())
+  id             String       @id @default(uuid()) @db.Uuid
+  orgId          String       @db.Uuid
+  org            Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  jobId          String       @db.Uuid
+  job            Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  visitId        String?      @db.Uuid
+  visit          Visit?       @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  category       String
+  description    String
+  netAmount      Decimal      @db.Decimal(12, 2)
+  vatAmount      Decimal      @default("0.00") @db.Decimal(12, 2)
+  isRechargeable Boolean      @default(false)
+  rechargeAmount Decimal?     @db.Decimal(12, 2)
+  incurredOn     DateTime     @db.Date
+  createdAt      DateTime     @default(now())
 
   @@index([orgId, jobId])
   @@map("expense")
@@ -1561,25 +1623,25 @@ enum PurchaseOrderStatus {
 }
 
 model PurchaseOrder {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  reference String
-  jobId     String?      @db.Uuid
-  job       Job?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  supplierId String?     @db.Uuid
-  supplier  Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  subcontractorId String? @db.Uuid
-  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
-  status    PurchaseOrderStatus @default(DRAFT)
-  lines     Json
-  netTotal  Decimal      @db.Decimal(12, 2)
-  vatTotal  Decimal      @default("0.00") @db.Decimal(12, 2)
-  grossTotal Decimal     @db.Decimal(12, 2)
-  expectedOn DateTime?   @db.Date
-  raisedByUserId String? @db.Uuid
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  id              String              @id @default(uuid()) @db.Uuid
+  orgId           String              @db.Uuid
+  org             Organisation        @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  reference       String
+  jobId           String?             @db.Uuid
+  job             Job?                @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  supplierId      String?             @db.Uuid
+  supplier        Supplier?           @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  subcontractorId String?             @db.Uuid
+  subcontractor   Subcontractor?      @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
+  status          PurchaseOrderStatus @default(DRAFT)
+  lines           Json
+  netTotal        Decimal             @db.Decimal(12, 2)
+  vatTotal        Decimal             @default("0.00") @db.Decimal(12, 2)
+  grossTotal      Decimal             @db.Decimal(12, 2)
+  expectedOn      DateTime?           @db.Date
+  raisedByUserId  String?             @db.Uuid
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
 
   supplierInvoices SupplierInvoice[]
 
@@ -1589,26 +1651,26 @@ model PurchaseOrder {
 }
 
 model SupplierInvoice {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  supplierId String?     @db.Uuid
-  supplier  Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  subcontractorId String? @db.Uuid
-  subcontractor Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
-  purchaseOrderId String? @db.Uuid
-  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  id              String         @id @default(uuid()) @db.Uuid
+  orgId           String         @db.Uuid
+  org             Organisation   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  supplierId      String?        @db.Uuid
+  supplier        Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  subcontractorId String?        @db.Uuid
+  subcontractor   Subcontractor? @relation(fields: [subcontractorId], references: [id], onDelete: SetNull)
+  purchaseOrderId String?        @db.Uuid
+  purchaseOrder   PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
   /// The supplier's own invoice number.
-  externalRef String
-  netTotal  Decimal      @db.Decimal(12, 2)
-  vatTotal  Decimal      @default("0.00") @db.Decimal(12, 2)
-  grossTotal Decimal     @db.Decimal(12, 2)
-  invoicedOn DateTime    @db.Date
-  dueOn     DateTime?    @db.Date
+  externalRef     String
+  netTotal        Decimal        @db.Decimal(12, 2)
+  vatTotal        Decimal        @default("0.00") @db.Decimal(12, 2)
+  grossTotal      Decimal        @db.Decimal(12, 2)
+  invoicedOn      DateTime       @db.Date
+  dueOn           DateTime?      @db.Date
   /// Difference against the purchase order, surfaced for approval.
-  varianceAmount Decimal? @db.Decimal(12, 2)
-  approvedAt DateTime?
-  createdAt DateTime     @default(now())
+  varianceAmount  Decimal?       @db.Decimal(12, 2)
+  approvedAt      DateTime?
+  createdAt       DateTime       @default(now())
 
   @@unique([orgId, supplierId, externalRef])
   @@index([orgId, purchaseOrderId])
@@ -1627,23 +1689,23 @@ enum CostCategory {
 /// The unified cost ledger. Every cost on a job lands here exactly once, whatever its
 /// origin, which is what makes margin reportable by job, contract, client and division.
 model CostLine {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  jobId     String       @db.Uuid
-  job       Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  category  CostCategory
-  description String
+  id           String       @id @default(uuid()) @db.Uuid
+  orgId        String       @db.Uuid
+  org          Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  jobId        String       @db.Uuid
+  job          Job          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  category     CostCategory
+  description  String
   /// What it cost us.
-  costAmount Decimal     @db.Decimal(12, 2)
+  costAmount   Decimal      @db.Decimal(12, 2)
   /// What we may charge for it.
-  chargeAmount Decimal   @default("0.00") @db.Decimal(12, 2)
-  isBillable Boolean     @default(true)
+  chargeAmount Decimal      @default("0.00") @db.Decimal(12, 2)
+  isBillable   Boolean      @default(true)
   /// Origin row, so the ledger can be rebuilt and reconciled.
-  sourceType String
-  sourceId   String?     @db.Uuid
-  incurredOn DateTime    @db.Date
-  createdAt  DateTime    @default(now())
+  sourceType   String
+  sourceId     String?      @db.Uuid
+  incurredOn   DateTime     @db.Date
+  createdAt    DateTime     @default(now())
 
   invoiceLines InvoiceLine[]
 
@@ -1665,28 +1727,28 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id         String        @id @default(uuid()) @db.Uuid
-  orgId      String        @db.Uuid
-  org        Organisation  @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  reference  String
-  clientId   String        @db.Uuid
-  client     Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  contractId String?       @db.Uuid
-  contract   Contract?     @relation(fields: [contractId], references: [id], onDelete: SetNull)
-  status     InvoiceStatus @default(DRAFT)
+  id             String        @id @default(uuid()) @db.Uuid
+  orgId          String        @db.Uuid
+  org            Organisation  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  reference      String
+  clientId       String        @db.Uuid
+  client         Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  contractId     String?       @db.Uuid
+  contract       Contract?     @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  status         InvoiceStatus @default(DRAFT)
   /// The client's purchase order number. Omit it and most FM clients will not pay.
   clientPoNumber String?
-  issuedOn   DateTime?     @db.Date
-  dueOn      DateTime?     @db.Date
-  netTotal   Decimal       @default("0.00") @db.Decimal(12, 2)
-  vatTotal   Decimal       @default("0.00") @db.Decimal(12, 2)
-  grossTotal Decimal       @default("0.00") @db.Decimal(12, 2)
-  paidTotal  Decimal       @default("0.00") @db.Decimal(12, 2)
+  issuedOn       DateTime?     @db.Date
+  dueOn          DateTime?     @db.Date
+  netTotal       Decimal       @default("0.00") @db.Decimal(12, 2)
+  vatTotal       Decimal       @default("0.00") @db.Decimal(12, 2)
+  grossTotal     Decimal       @default("0.00") @db.Decimal(12, 2)
+  paidTotal      Decimal       @default("0.00") @db.Decimal(12, 2)
   /// Set once pushed to the accounting system.
-  externalRef String?
-  notes      String?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  externalRef    String?
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   lines    InvoiceLine[]
   payments Payment[]
@@ -1699,22 +1761,22 @@ model Invoice {
 }
 
 model InvoiceLine {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  invoiceId String       @db.Uuid
-  invoice   Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  jobId     String?      @db.Uuid
-  job       Job?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  costLineId String?     @db.Uuid
-  costLine  CostLine?    @relation(fields: [costLineId], references: [id], onDelete: SetNull)
-  sequence  Int          @default(1)
+  id          String       @id @default(uuid()) @db.Uuid
+  orgId       String       @db.Uuid
+  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  invoiceId   String       @db.Uuid
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  jobId       String?      @db.Uuid
+  job         Job?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  costLineId  String?      @db.Uuid
+  costLine    CostLine?    @relation(fields: [costLineId], references: [id], onDelete: SetNull)
+  sequence    Int          @default(1)
   description String
-  quantity  Decimal      @default("1") @db.Decimal(12, 3)
-  unitPrice Decimal      @db.Decimal(12, 2)
-  netAmount Decimal      @db.Decimal(12, 2)
-  vatRate   Decimal      @db.Decimal(5, 2)
-  vatAmount Decimal      @db.Decimal(12, 2)
+  quantity    Decimal      @default("1") @db.Decimal(12, 3)
+  unitPrice   Decimal      @db.Decimal(12, 2)
+  netAmount   Decimal      @db.Decimal(12, 2)
+  vatRate     Decimal      @db.Decimal(5, 2)
+  vatAmount   Decimal      @db.Decimal(12, 2)
   nominalCode String?
 
   @@index([orgId, invoiceId])
@@ -1723,16 +1785,16 @@ model InvoiceLine {
 }
 
 model Payment {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  invoiceId String       @db.Uuid
-  invoice   Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  amount    Decimal      @db.Decimal(12, 2)
-  method    String?
-  receivedOn DateTime    @db.Date
+  id          String       @id @default(uuid()) @db.Uuid
+  orgId       String       @db.Uuid
+  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  invoiceId   String       @db.Uuid
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount      Decimal      @db.Decimal(12, 2)
+  method      String?
+  receivedOn  DateTime     @db.Date
   externalRef String?
-  createdAt DateTime     @default(now())
+  createdAt   DateTime     @default(now())
 
   @@index([orgId, invoiceId])
   @@map("payment")
@@ -1760,22 +1822,22 @@ model NumberSequence {
 
 /// Append-only. Never updated, never deleted.
 model AuditEvent {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  actorUserId String?     @db.Uuid
-  actor      User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  id          String       @id @default(uuid()) @db.Uuid
+  orgId       String       @db.Uuid
+  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  actorUserId String?      @db.Uuid
+  actor       User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
   /// Where the change came from: WEB | MOBILE | API | SYSTEM | AI
-  actorKind  String       @default("WEB")
-  action     String
-  entityType String
-  entityId   String?      @db.Uuid
+  actorKind   String       @default("WEB")
+  action      String
+  entityType  String
+  entityId    String?      @db.Uuid
   /// Changed fields only, before and after.
-  changes    Json?
-  requestId  String?
-  ipAddress  String?
-  userAgent  String?
-  occurredAt DateTime     @default(now())
+  changes     Json?
+  requestId   String?
+  ipAddress   String?
+  userAgent   String?
+  occurredAt  DateTime     @default(now())
 
   @@index([orgId, entityType, entityId])
   @@index([orgId, occurredAt])
@@ -1785,29 +1847,29 @@ model AuditEvent {
 /// Every AI tool call: what it was asked, what it proposed, whether a human approved it,
 /// and what it changed. Both the audit trail and the dataset that proves the AI works.
 model AIAction {
-  id         String       @id @default(uuid()) @db.Uuid
-  orgId      String       @db.Uuid
-  org        Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  userId     String?      @db.Uuid
-  user       User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  id               String       @id @default(uuid()) @db.Uuid
+  orgId            String       @db.Uuid
+  org              Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId           String?      @db.Uuid
+  user             User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
   /// e.g. "triage_request", "suggest_dispatch", "draft_job_sheet"
-  capability String
-  tool       String?
-  model      String
-  input      Json?
-  output     Json?
+  capability       String
+  tool             String?
+  model            String
+  input            Json?
+  output           Json?
   /// PROPOSED | APPROVED | REJECTED | APPLIED | FAILED
-  status     String       @default("PROPOSED")
-  entityType String?
-  entityId   String?      @db.Uuid
-  approvedByUserId String? @db.Uuid
-  approvedAt DateTime?
-  inputTokens Int?
-  outputTokens Int?
-  costPence  Int?
-  latencyMs  Int?
-  error      String?
-  createdAt  DateTime     @default(now())
+  status           String       @default("PROPOSED")
+  entityType       String?
+  entityId         String?      @db.Uuid
+  approvedByUserId String?      @db.Uuid
+  approvedAt       DateTime?
+  inputTokens      Int?
+  outputTokens     Int?
+  costPence        Int?
+  latencyMs        Int?
+  error            String?
+  createdAt        DateTime     @default(now())
 
   @@index([orgId, capability, createdAt])
   @@index([orgId, status])
@@ -1815,22 +1877,22 @@ model AIAction {
 }
 
 model Notification {
-  id        String       @id @default(uuid()) @db.Uuid
-  orgId     String       @db.Uuid
-  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  id               String       @id @default(uuid()) @db.Uuid
+  orgId            String       @db.Uuid
+  org              Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
   /// EMAIL | SMS | PUSH | IN_APP
-  channel   String
-  template  String
-  recipientUserId String? @db.Uuid
+  channel          String
+  template         String
+  recipientUserId  String?      @db.Uuid
   recipientAddress String?
-  payload   Json?
+  payload          Json?
   /// QUEUED | SENT | FAILED | SUPPRESSED
-  status    String       @default("QUEUED")
-  sentAt    DateTime?
-  error     String?
-  entityType String?
-  entityId  String?      @db.Uuid
-  createdAt DateTime     @default(now())
+  status           String       @default("QUEUED")
+  sentAt           DateTime?
+  error            String?
+  entityType       String?
+  entityId         String?      @db.Uuid
+  createdAt        DateTime     @default(now())
 
   @@index([orgId, status])
   @@index([orgId, recipientUserId])

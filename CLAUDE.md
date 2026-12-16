@@ -36,6 +36,10 @@ These are the rules that are expensive to retrofit. Break one and the review sto
    (BS 5839-1, L8 ACoP, LOLER) by reference.
 10. **Archive, don't delete,** anything a client or auditor could later ask for: set
     `archivedAt`.
+11. **A scan is matched on `AssetIdentifier.normalisedValue`, written by
+    `normaliseIdentifier`** in `packages/domain/src/scanning.ts` — never by hand, and never
+    against `assetTag` or `qrToken` directly. A hand-written normalised value is a scan
+    that silently never matches. See `docs/decisions/0004-hardware-scanner-support.md`.
 
 ## Design
 
@@ -58,7 +62,7 @@ apps/web/src/server/db.ts       adminDb (bypasses RLS) and withTenant (does not)
 apps/web/src/server/auth.ts     the authorisation boundary — the only way in
 apps/web/src/server/audit.ts    append-only audit events
 apps/web/src/server/references.ts  reference numbers, from a counter not count(*)
-apps/web/src/server/services/   jobs, visits, SLA targets and reporting
+apps/web/src/server/services/   jobs, visits, SLA targets, scan resolution, reporting
 apps/web/src/server/queries/    read models for the office; DTOs, never Prisma rows
 apps/web/src/app/(app)/         the office screens, server-rendered
 apps/web/src/components/        the shared visual vocabulary
@@ -68,6 +72,7 @@ packages/domain/src/coverage.ts   coverage calendars, SLA clock, clock-stops
 packages/domain/src/ppm.ts        maintenance recurrence and compliance state
 packages/domain/src/costing.ts    cost lines and job margin
 packages/domain/src/permissions.ts  roles → permissions
+packages/domain/src/scanning.ts   decoding what a barcode scanner hands you
 packages/domain/tests/            pure-function tests; exhaustive by design
 ```
 
