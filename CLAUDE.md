@@ -21,8 +21,12 @@ These are the rules that are expensive to retrofit. Break one and the review sto
    round once per line, half-up, before VAT. `net + vat === gross` must hold exactly.
 5. **Work is Job → Visit → Task → Evidence.** A job is the commercial unit; a visit is one
    attendance. Never add a second engineer or a second date to a job — add a visit.
+   Job timestamps are *derived*: `attendedAt` comes from the first visit to reach site and
+   `fixedAt` from the visit that fixed it. Never write them directly.
 6. **SLA arithmetic runs on coverage minutes, not wall-clock.** Always via
-   `src/domain/coverage.ts`, always with the contract's calendar and clock-stops.
+   `packages/domain/src/coverage.ts`, always with the contract's calendar and clock-stops.
+   Stored deadlines are derived: anything that changes priority, contract or a clock-stop
+   must call `recomputeSlaTargets`.
 7. **Dates that are dates stay dates.** PPM due dates are `yyyy-mm-dd`, never timestamps.
    SLA instants are timestamps. Do not mix them.
 8. **`audit_event` is append-only.** The runtime role has no UPDATE or DELETE on it, so a
@@ -36,23 +40,26 @@ These are the rules that are expensive to retrofit. Break one and the review sto
 ## Layout
 
 ```
-prisma/schema.prisma      the domain model; read this first
-prisma/migrations/        includes the hand-written row-level-security migration
-src/server/db.ts          adminDb (bypasses RLS) and withTenant (does not)
-src/server/auth.ts        the authorisation boundary — the only way in
-src/server/permissions.ts roles → permissions
-src/server/references.ts  reference numbers, allocated from a counter not count(*)
-src/domain/money.ts       Decimal money, VAT, margin
-src/domain/coverage.ts    coverage calendars, SLA clock, clock-stops
-src/domain/ppm.ts         maintenance recurrence and compliance state
-src/domain/costing.ts     cost lines and job margin
-tests/domain/             pure-function tests; exhaustive by design
-tests/integration/        tenant isolation, proved against real Postgres
+apps/web/prisma/schema.prisma   the domain model; read this first
+apps/web/prisma/migrations/     includes the hand-written row-level-security migration
+apps/web/src/server/db.ts       adminDb (bypasses RLS) and withTenant (does not)
+apps/web/src/server/auth.ts     the authorisation boundary — the only way in
+apps/web/src/server/audit.ts    append-only audit events
+apps/web/src/server/references.ts  reference numbers, from a counter not count(*)
+apps/web/src/server/services/   jobs, visits, SLA targets and reporting
+apps/web/tests/integration/     tenant isolation and the work model, against real Postgres
+packages/domain/src/money.ts      Decimal money, VAT, margin
+packages/domain/src/coverage.ts   coverage calendars, SLA clock, clock-stops
+packages/domain/src/ppm.ts        maintenance recurrence and compliance state
+packages/domain/src/costing.ts    cost lines and job margin
+packages/domain/src/permissions.ts  roles → permissions
+packages/domain/tests/            pure-function tests; exhaustive by design
 ```
 
-`src/domain/*` is pure: no Prisma, no `fetch`, no clock reads except through an argument.
+`packages/domain` is pure: no Prisma, no `fetch`, no clock reads except through an argument.
 That is what makes it cheap to test exhaustively, and it is where the rules that must not
-be wrong live. Keep it that way.
+be wrong live. The Expo engineer app compiles it too, so it can never reach for Prisma or a
+request context. Keep it that way.
 
 ## Commands
 
@@ -95,3 +102,12 @@ This project runs **Next 16.5** and **Prisma 7.10**, both of which changed APIs 
    grant. A table without a policy is readable across tenants by the runtime role.
 4. Add it to the "forgotten where" loop in `tests/integration/tenancy.test.ts`.
 5. Only then write the query, behind a named permission.
+
+## Mutations
+
+Business operations live in `apps/web/src/server/services/*`, not in route handlers or
+components. Each one takes `(db, ctx, input)` from `requireContext`, writes its `orgId`
+explicitly, records an audit event, and is idempotent where a mobile client could retry it
+— a replayed "arrived on site" must not move the arrival time later. Guards that keep
+someone off site (lapsed subcontractor insurance, missing competency) are enforced in the
+service, because that is the only path every caller shares.

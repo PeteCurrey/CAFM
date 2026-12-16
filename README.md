@@ -11,15 +11,30 @@ product is built to be sold to other FM contractors from the same codebase.
 
 **Phase 0 — foundations. Complete.** Tenancy with row-level security, the authorisation
 boundary, reference allocation, and the costing, SLA and maintenance-recurrence domain
-logic, with 98 tests including tenant isolation proved against a real Postgres.
+logic.
 
-Phases 1–6 are set out in [`docs/EntireCAFM-v2-blueprint.md`](docs/EntireCAFM-v2-blueprint.md),
-along with the competitor analysis the product positioning came from.
+**Phase 1 — operational core. Service layer complete; office UI next.** Jobs, visits and
+tasks; SLA targets derived from the contract's service level and coverage calendar, with
+clock-stops; competency and subcontractor-insurance enforcement at the point of work; the
+SLA attainment report.
+
+132 tests, including tenant isolation proved against a real Postgres and a full multi-visit
+job dispatched against a contract with the SLA report checked to the minute.
+
+Phases 2–6 are set out in [`docs/EntireCAFM-v2-blueprint.md`](docs/EntireCAFM-v2-blueprint.md),
+along with the competitor analysis the positioning came from. Decisions taken since are in
+[`docs/decisions`](docs/decisions).
 
 ## Stack
 
 Next.js 16 (App Router, Server Components, Turbopack) · React 19 · TypeScript ·
-PostgreSQL 16 with row-level security · Prisma 7 · Tailwind 4 · Vitest.
+PostgreSQL 16 with row-level security · Prisma 7 · Tailwind 4 · Vitest. The engineer app
+will be Expo/React Native — see [ADR 0001](docs/decisions/0001-expo-for-the-engineer-app.md).
+
+```
+apps/web          the office, dispatch board and client portal
+packages/domain   pure shared logic, compiled by the web app and the Expo app alike
+```
 
 ## Getting started
 
