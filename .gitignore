@@ -10,3 +10,6 @@ next-env.d.ts
 coverage/
 .DS_Store
 AGENTS.md
+
+# Local UI review screenshots, not source.
+.preview/
