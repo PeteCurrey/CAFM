@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Route } from 'next';
-import { requireContextAny } from '../../../server/auth';
+import { canAny, requireContextAny } from '../../../server/auth';
 import { jobStatusCounts, listJobs, type JobListFilters } from '../../../server/queries/jobs';
 import { getOrgSummary } from '../../../server/queries/org';
 import { JOB_READ_ANY } from '@cafm/domain/permissions';
@@ -49,6 +49,7 @@ export default async function JobsPage({
     counts: await jobStatusCounts(db, ctx),
   }));
 
+  const canRaise = await canAny(['job.write']);
   const { rows, total, page, pageSize } = result;
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
 
@@ -69,6 +70,14 @@ export default async function JobsPage({
         <p className="data text-sm text-[var(--color-ink-muted)]">
           {counts.openTotal} open · {total} matching
         </p>
+        {canRaise ? (
+          <Link
+            href="/jobs/new"
+            className="ml-auto rounded-full bg-[var(--color-accent)] px-5 py-2 text-sm text-white transition-opacity hover:opacity-90"
+          >
+            Raise a job
+          </Link>
+        ) : null}
       </div>
 
       <JobFilters
