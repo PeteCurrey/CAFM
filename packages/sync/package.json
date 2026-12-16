@@ -9,7 +9,8 @@
     "./engine": "./src/engine.ts",
     "./memory-storage": "./src/memory-storage.ts",
     "./sqlite-storage": "./src/sqlite-storage.ts",
-    "./http-transport": "./src/http-transport.ts"
+    "./http-transport": "./src/http-transport.ts",
+    "./mirror": "./src/mirror.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json"

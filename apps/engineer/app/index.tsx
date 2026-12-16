@@ -9,64 +9,73 @@ import {
   View,
 } from 'react-native';
 import type { SyncState } from '@cafm/sync';
+import type { HandsetVisit } from '@cafm/domain/handset';
 import { preferredTransport, transportName } from '../src/scanning/capability';
 import { syncEngine } from '../src/sync/client';
+import { cachedVisits } from '../src/work/mirror';
+import { pullWork } from '../src/work/pull';
 import { colour, radius, space, weight } from '../src/theme';
 
 /**
- * What the handset is holding, and whether it has managed to send it.
+ * The engineer's day, and whether the handset has managed to send it.
  *
- * The blueprint asks for visible sync state, and this is it. An engineer should never
- * have to guess whether their afternoon is safe: the count is read from the queue on
- * disk, so it is the truth rather than an optimistic flag, and a job the server has
- * refused says why in words rather than turning into a silent retry.
+ * Every visit shown is read from the local mirror, never from a response. That is the
+ * whole design: a pull writes to the database and the screen reads from it, so the list
+ * behaves the same in a van with four bars and in a basement with none. The sync state
+ * sits alongside it because an engineer should never have to guess whether their
+ * afternoon's work is safe — the count comes off the queue on disk, so it is the truth
+ * rather than an optimistic flag.
  *
  * It also reports what this build can scan with, which on a Zebra handset is the first
- * thing to check when a trigger does nothing. Today every answer but typed entry is
- * "not in this build", and saying so plainly beats a scan button that silently fails.
- *
- * The job list belongs here too and is not built: there is no endpoint for a handset to
- * read its work from yet, only one to push work to. Inventing a screen full of mock
- * jobs would hide that.
+ * thing to check when a trigger does nothing.
  */
 export default function Today() {
+  const [visits, setVisits] = useState<HandsetVisit[] | null>(null);
   const [state, setState] = useState<SyncState | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
+  const readLocal = useCallback(async () => {
     try {
-      const engine = await syncEngine();
-      setState(await engine.state());
-      setProblem(null);
+      setVisits(await cachedVisits());
+      setState(await (await syncEngine()).state());
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'Could not open the queue');
+      setProblem(error instanceof Error ? error.message : 'Could not open the local store');
     }
   }, []);
 
   useEffect(() => {
-    // Reading the queue is a disk round-trip, so the state lands after an await rather
-    // than during render — not the synchronous cascade this rule exists to catch. The
-    // Suspense-and-cached-promise alternative is more machinery than one screen earns.
+    // The state lands after a disk round-trip rather than during render, so this is not
+    // the synchronous cascade the rule exists to catch. Suspense with a cached promise
+    // would be the alternative, and it is more machinery than one screen earns.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void refresh();
-  }, [refresh]);
+    void readLocal();
+  }, [readLocal]);
 
   const sync = useCallback(async () => {
     setBusy(true);
+    let failure: string | null = null;
     try {
       const engine = await syncEngine();
       // A reconnect is new information: anything waiting out a backoff becomes due.
       await engine.resume();
       await engine.flush();
-      setState(await engine.state());
-      setProblem(null);
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'Could not reach the server');
-    } finally {
-      setBusy(false);
+      failure = error instanceof Error ? error.message : 'Could not send your work';
     }
-  }, []);
+
+    try {
+      // Pulled even when the push failed. The two directions fail independently, and an
+      // engineer who cannot send yesterday's paperwork still needs this morning's jobs.
+      await pullWork();
+    } catch (error) {
+      failure ??= error instanceof Error ? error.message : 'Could not read your work';
+    }
+
+    await readLocal();
+    setProblem(failure);
+    setBusy(false);
+  }, [readLocal]);
 
   const pending = state?.pending ?? 0;
   const parked = state?.parked ?? 0;
@@ -76,7 +85,9 @@ export default function Today() {
     <ScrollView
       style={styles.screen}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={busy} onRefresh={sync} tintColor={colour.inkFaint} />}
+      refreshControl={
+        <RefreshControl refreshing={busy} onRefresh={sync} tintColor={colour.inkFaint} />
+      }
     >
       <View style={styles.card}>
         <Text style={styles.label}>Work waiting to send</Text>
@@ -92,7 +103,7 @@ export default function Today() {
 
       {state?.streams.map((stream) => (
         <View key={stream.stream} style={styles.card}>
-          <Text style={styles.label}>Job</Text>
+          <Text style={styles.label}>Unsent</Text>
           <Text style={styles.reference}>{stream.stream}</Text>
           <Text style={styles.detail}>
             {stream.pending === 1 ? '1 item' : `${stream.pending} items`}
@@ -102,6 +113,47 @@ export default function Today() {
             <Text style={styles.rejection}>{stream.rejection.message}</Text>
           ) : stream.lastError ? (
             <Text style={styles.detail}>{stream.lastError}</Text>
+          ) : null}
+        </View>
+      ))}
+
+      <Text style={styles.heading}>
+        {visits === null
+          ? 'Your work'
+          : visits.length === 0
+            ? 'No work on this device'
+            : visits.length === 1
+              ? '1 visit'
+              : `${visits.length} visits`}
+      </Text>
+
+      {visits?.length === 0 ? (
+        <View style={styles.card}>
+          <Text style={styles.detail}>
+            Nothing has been assigned to you, or this handset has not synced yet. Pull down
+            to check.
+          </Text>
+        </View>
+      ) : null}
+
+      {visits?.map((visit) => (
+        <View key={visit.id} style={styles.card}>
+          <View style={styles.row}>
+            <Text style={styles.reference}>{visit.job.reference}</Text>
+            <Text style={styles.when}>{plannedFor(visit)}</Text>
+          </View>
+          <Text style={styles.title}>{visit.job.title}</Text>
+          <Text style={styles.detail}>
+            {visit.site.name} · {visit.site.postcode}
+          </Text>
+          <Text style={styles.label}>{priorityWords(visit.job.priority)}</Text>
+          {visit.tasks.length > 0 ? (
+            <Text style={styles.detail}>
+              {outstanding(visit)} of {visit.tasks.length} tasks outstanding
+            </Text>
+          ) : null}
+          {visit.site.accessNotes ? (
+            <Text style={styles.access}>{visit.site.accessNotes}</Text>
           ) : null}
         </View>
       ))}
@@ -120,7 +172,7 @@ export default function Today() {
 
       {problem ? (
         <View style={styles.card}>
-          <Text style={styles.label}>Could not sync</Text>
+          <Text style={styles.label}>Last sync</Text>
           <Text style={styles.detail}>{problem}</Text>
         </View>
       ) : null}
@@ -141,6 +193,38 @@ export default function Today() {
   );
 }
 
+function outstanding(visit: HandsetVisit): number {
+  return visit.tasks.filter(
+    (task) => task.status !== 'COMPLETED' && task.status !== 'SKIPPED',
+  ).length;
+}
+
+/** Unscheduled work says so, rather than showing a date it does not have. */
+function plannedFor(visit: HandsetVisit): string {
+  if (visit.plannedStartAt === null) return 'Unscheduled';
+  const at = new Date(visit.plannedStartAt);
+  if (Number.isNaN(at.getTime())) return '';
+  const today = new Date();
+  const sameDay =
+    at.getFullYear() === today.getFullYear() &&
+    at.getMonth() === today.getMonth() &&
+    at.getDate() === today.getDate();
+  return sameDay
+    ? at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : at.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+const PRIORITY_WORDS: Record<HandsetVisit['job']['priority'], string> = {
+  P1_EMERGENCY: 'Emergency',
+  P2_URGENT: 'Urgent',
+  P3_ROUTINE: 'Routine',
+  P4_PLANNED: 'Planned',
+};
+
+function priorityWords(priority: HandsetVisit['job']['priority']): string {
+  return PRIORITY_WORDS[priority];
+}
+
 function shortTime(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return iso;
@@ -158,6 +242,7 @@ const styles = StyleSheet.create({
     padding: space.md,
     gap: space.xs,
   },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   label: {
     color: colour.inkFaint,
     fontSize: 11,
@@ -165,9 +250,20 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     fontWeight: weight.regular,
   },
+  heading: {
+    color: colour.inkMuted,
+    fontSize: 11,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    fontWeight: weight.regular,
+    marginTop: space.sm,
+  },
   headline: { color: colour.ink, fontSize: 28, fontWeight: weight.light },
+  title: { color: colour.ink, fontSize: 18, fontWeight: weight.light },
   reference: { color: colour.accent, fontSize: 15, fontWeight: weight.regular },
+  when: { color: colour.inkMuted, fontSize: 14, fontWeight: weight.regular },
   detail: { color: colour.inkMuted, fontSize: 14, fontWeight: weight.light },
+  access: { color: colour.ink, fontSize: 14, fontWeight: weight.light },
   parked: { color: colour.atRisk, fontSize: 14, fontWeight: weight.regular },
   rejection: { color: colour.breached, fontSize: 14, fontWeight: weight.regular },
   button: {

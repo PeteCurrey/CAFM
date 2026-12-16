@@ -1,11 +1,11 @@
-import Constants from 'expo-constants';
 import {
   HttpSyncTransport,
   SqliteSyncStorage,
   SyncEngine,
   type SyncState,
 } from '@cafm/sync';
-import { ExpoSqlDriver } from './driver';
+import { authHeaders, baseUrl, deviceId } from './config';
+import { database } from './database';
 import { reactNativeFileSender } from './files';
 
 /**
@@ -19,22 +19,10 @@ import { reactNativeFileSender } from './files';
 let engine: SyncEngine | undefined;
 let opening: Promise<SyncEngine> | undefined;
 
-function baseUrl(): string {
-  const configured = Constants.expoConfig?.extra?.['apiBaseUrl'];
-  if (typeof configured === 'string' && configured.length > 0) return configured;
-  throw new Error('apiBaseUrl is not configured in app.json under expo.extra');
-}
-
-function deviceId(): string {
-  // Stable for the installation. Part of the storage key the server derives, so two
-  // handsets that happen to pick the same blob id still get different files.
-  return Constants.sessionId;
-}
-
 export async function syncEngine(): Promise<SyncEngine> {
   if (engine) return engine;
   opening ??= (async () => {
-    const storage = await SqliteSyncStorage.open(await ExpoSqlDriver.open());
+    const storage = await SqliteSyncStorage.open(await database());
     engine = new SyncEngine({
       storage,
       transport: new HttpSyncTransport({
@@ -42,9 +30,7 @@ export async function syncEngine(): Promise<SyncEngine> {
         deviceId: deviceId(),
         fetch: (url, init) => fetch(url, init),
         files: reactNativeFileSender,
-        // Replaced when the identity provider lands; the web app's dev session cookie
-        // is what the server reads today, and this is where a real token will go.
-        headers: async () => ({}),
+        headers: authHeaders,
       }),
       now: () => Date.now(),
     });

@@ -72,6 +72,7 @@ apps/web/src/server/sync/       what a handset may push, and applying it exactly
 apps/web/src/server/storage/    where evidence bytes live; the key is ours, never theirs
 apps/web/src/app/api/sync/      POST /api/sync and /api/sync/uploads, for the engineer app
 apps/web/src/server/queries/    read models for the office; DTOs, never Prisma rows
+apps/web/src/server/queries/handset.ts  what a handset may read, and its scope
 apps/web/src/app/(app)/         the office screens, server-rendered
 apps/web/src/components/        the shared visual vocabulary
 apps/web/tests/integration/     tenant isolation and the work model, against real Postgres
@@ -84,9 +85,12 @@ packages/domain/src/scanning.ts   decoding scans, and which scan sources a hands
 packages/domain/tests/            pure-function tests; exhaustive by design
 packages/sync/src/engine.ts       the offline outbox: ordered streams, backoff, parking
 packages/sync/src/types.ts        the storage and transport seams the app implements
+packages/sync/src/mirror.ts       the local mirror of records the server owns
+packages/domain/src/handset.ts    the handset wire contract, compiled by both ends
 packages/sync/tests/offline-job.test.ts  the Phase 2 exit criterion, as a test
 apps/engineer/app/              the handset screens (expo-router)
 apps/engineer/src/sync/         the SQLite queue, the HTTP transport and the file sender
+apps/engineer/src/work/         the pull, and the mirror the screens read from
 apps/engineer/src/scanning/     which transports this build actually has
 apps/engineer/src/theme.ts      generated from the web tokens — edit globals.css, not this
 ```
@@ -114,6 +118,24 @@ no timer and reads no clock. The host calls `flush()`; `now()` is injected. That
 makes every sync test deterministic without fake timers, and it is worth protecting.
 `MemorySyncStorage` is a reference implementation — the engineer app uses `expo-sqlite`,
 because the memory adapter is not durable and durability is the whole promise.
+
+Work reaches a handset through `GET /api/sync`, which returns incremental detail **and the
+complete set of visit ids in scope**. The device deletes anything absent from that set —
+that is the only thing that can tell it a visit was reassigned, because an incremental pull
+is structurally incapable of mentioning a row that stopped matching its filter. The manifest
+and the detail must therefore be built from the identical scope predicate. See
+`docs/decisions/0006-handset-reads-a-manifest.md`; the reconciliation itself is
+`SyncMirror`, and it is domain-free so the app and its tests exercise the same code.
+
+The shapes on that wire are defined once, in `packages/domain/src/handset.ts`, and the
+server's read model **returns that contract** rather than a local interface. Its enums
+mirror the schema's as string unions, and Prisma's own enum types are assigned into them, so
+adding a value to the schema and forgetting the handset fails `npm run typecheck`. Writing a
+fresh interface in the query module instead would throw that guard away.
+
+`apps/engineer` is React Native, so **`URL` is off-limits there too**, for the same reason
+`packages/domain` is compiled without a DOM lib: `searchParams` is incomplete. Build query
+strings by hand. Nothing in the tsconfig catches this one — only a device would.
 
 `apps/engineer` is bundled, not run, in CI and in a sandbox: verify it with
 
