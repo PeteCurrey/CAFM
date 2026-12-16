@@ -62,9 +62,13 @@ each mutation exactly once while receiving some of them twice.
 
 ## Consequences
 
-- The server needs a sync endpoint that dispatches named mutations to the existing
-  services and deduplicates on mutation id. Until that exists the engine is proven only
-  against a fake server.
+- The server sync endpoint is `POST /api/sync` (`src/server/sync/`). It dispatches named
+  mutations to the existing services and deduplicates on `sync_mutation`, claiming the
+  mutation id **before** running the handler so that a concurrent duplicate loses on the
+  unique index rather than applying the work twice. A refusal rolls the claim back, so an
+  engineer who fixes the cause can legitimately send the same work again.
+  `apps/web/tests/integration/offline-to-server.test.ts` runs the exit criterion against
+  the real services and a real Postgres, not a fake.
 - `MemorySyncStorage` is a reference implementation and **not durable**. The engineer app
   must use SQLite via `expo-sqlite`; shipping the memory adapter would lose work.
 - Backoff survives a restart, so the host must call `resume()` on a connectivity change or

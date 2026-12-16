@@ -95,6 +95,7 @@ model Organisation {
   notifications     Notification[]
   numberSequences   NumberSequence[]
   assetIdentifiers  AssetIdentifier[]
+  syncMutations     SyncMutation[]
 
   @@map("organisation")
 }
@@ -487,6 +488,34 @@ enum AssetIdentifierKind {
 ///
 /// `Asset.assetTag` and `Asset.qrToken` remain the canonical tag and token for display and
 /// for printing labels. This table is the *lookup* surface, and a row here mirrors them.
+/// One mutation submitted by a device, recorded so that a replay is a no-op.
+///
+/// Sync delivery is at-least-once and cannot be otherwise: a handset can be killed after
+/// the server commits and before it records that it did, so it re-sends. The unique
+/// constraint is the dedupe; `result` is replayed verbatim so the second attempt gets the
+/// same answer as the first rather than a fresh one.
+model SyncMutation {
+  id    String       @id @default(uuid()) @db.Uuid
+  orgId String       @db.Uuid
+  org   Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  /// Generated on the device, stable across every retry. The deduplication key.
+  clientMutationId  String
+  name              String
+  /// Who submitted it. A replay from a different device is still attributable.
+  submittedByUserId String?  @db.Uuid
+  deviceId          String?
+  /// When the engineer did it, which is not when it arrived.
+  occurredAt        DateTime
+  receivedAt        DateTime @default(now())
+  /// What we answered. Returned again, unchanged, if the same mutation comes back.
+  result            Json
+
+  @@unique([orgId, clientMutationId])
+  @@index([orgId, receivedAt])
+  @@map("sync_mutation")
+}
+
 model AssetIdentifier {
   id              String              @id @default(uuid()) @db.Uuid
   orgId           String              @db.Uuid

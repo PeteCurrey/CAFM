@@ -22,6 +22,7 @@ export const PERMISSIONS = [
   'job.dispatch',
   'visit.read.assigned',
   'visit.complete',
+  'sync.push',
   'quote.read',
   'quote.write',
   'quote.approve',
@@ -68,7 +69,7 @@ const FINANCE: Permission[] = [
 const ADMIN: Permission[] = [
   ...new Set<Permission>([
     ...OPERATIONS, ...FINANCE,
-    'user.manage', 'asset.write', 'certificate.issue', 'audit.read', 'ai.act',
+    'user.manage', 'asset.write', 'certificate.issue', 'audit.read', 'ai.act', 'sync.push',
   ]),
 ];
 
@@ -78,13 +79,13 @@ const ADMIN: Permission[] = [
  * engineer's AI assistant — reading company revenue.
  */
 const ENGINEER: Permission[] = [
-  'job.read.assigned', 'visit.read.assigned', 'visit.complete',
+  'job.read.assigned', 'visit.read.assigned', 'visit.complete', 'sync.push',
   'site.read', 'asset.read', 'asset.write', 'certificate.issue', 'certificate.read',
   'compliance.read', 'ai.assist',
 ];
 
 const SUBCONTRACTOR: Permission[] = [
-  'job.read.assigned', 'visit.read.assigned', 'visit.complete', 'asset.read',
+  'job.read.assigned', 'visit.read.assigned', 'visit.complete', 'asset.read', 'sync.push',
 ];
 
 /** Client-side users: their own estate, their own compliance evidence, nothing of ours. */

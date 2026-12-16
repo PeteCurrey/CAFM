@@ -145,6 +145,47 @@ export async function requireContext<T>(
 }
 
 /**
+ * A device pushing work it did offline.
+ *
+ * Different from `requireContext` in one way that matters: a sync batch is many
+ * operations, each needing its own permission and — crucially — its own transaction.
+ * `withTenant` wraps everything it runs in a single transaction, so a batch run inside
+ * one call would roll back the first eleven mutations because the twelfth was refused.
+ * An engineer would lose a morning's work to one bad entry.
+ *
+ * So this resolves the caller once and hands back a runner that opens a transaction per
+ * mutation. The door is still gated on a named permission — `sync.push` — which is what
+ * non-negotiable 3 requires; each mutation is then checked against its own.
+ */
+export interface SyncSession {
+  readonly ctx: RequestContext;
+  /** Whether this membership holds a permission, for the per-mutation check. */
+  allows(permission: Permission): boolean;
+  /** Run one unit of work in its own tenant-pinned transaction. */
+  run<T>(fn: (db: TenantDb, ctx: RequestContext) => Promise<T>): Promise<T>;
+}
+
+export async function openSyncSession(): Promise<SyncSession> {
+  const session = await getSession();
+  if (!session) throw new AuthError('Not signed in', 401);
+
+  const membership = await getMembership();
+  if (!membership) throw new AuthError('No active membership for this organisation', 401);
+
+  if (!membershipHas(membership, 'sync.push')) {
+    throw new AuthError('Permission denied: sync.push', 403);
+  }
+
+  const ctx: RequestContext = { ...membership, email: session.email };
+
+  return {
+    ctx,
+    allows: (permission) => membershipHas(membership, permission),
+    run: (fn) => withTenant(membership.orgId, (db) => fn(db, ctx)),
+  };
+}
+
+/**
  * As `requireContext`, but satisfied by any one of `permissions`.
  *
  * For capabilities two permissions can express — `job.read` for the whole tenant and

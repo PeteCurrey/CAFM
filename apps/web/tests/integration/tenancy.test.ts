@@ -54,10 +54,18 @@ beforeAll(async () => {
         value: 'FA-01', normalisedValue: 'FA-01',
       },
     });
-    await adminDb.job.create({
+    const job = await adminDb.job.create({
       data: {
         orgId, clientId: client.id, siteId: site.id, reference: `${label}-J-1`,
         title: `${label} job`, slaStartAt: new Date('2026-01-08T08:00:00Z'),
+      },
+    });
+    // Both tenants use the same client mutation id, as two handsets easily could. One
+    // tenant's sync record must never be mistaken for another's.
+    await adminDb.syncMutation.create({
+      data: {
+        orgId, clientMutationId: 'mut-1', name: 'visit.arrive',
+        occurredAt: new Date('2026-01-08T09:00:00Z'), result: { jobId: job.id },
       },
     });
   }
@@ -83,7 +91,9 @@ describe('withTenant', () => {
     // The failure mode this guards: a developer writes `db.job.findMany()` with no
     // tenant predicate. Without RLS that is a cross-tenant leak; with it, the query is
     // simply empty of other tenants' rows.
-    for (const model of ['client', 'site', 'asset', 'assetIdentifier', 'job'] as const) {
+    for (const model of [
+      'client', 'site', 'asset', 'assetIdentifier', 'job', 'syncMutation',
+    ] as const) {
       const rows = (await withTenant(ENTIREFM, (db) =>
         (db[model] as { findMany: () => Promise<{ orgId: string }[]> }).findMany(),
       )) as { orgId: string }[];
