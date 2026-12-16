@@ -154,8 +154,9 @@ export async function requireContext<T>(
  * An engineer would lose a morning's work to one bad entry.
  *
  * So this resolves the caller once and hands back a runner that opens a transaction per
- * mutation. The door is still gated on a named permission — `sync.push` — which is what
- * non-negotiable 3 requires; each mutation is then checked against its own.
+ * mutation. The door is still gated on a named permission — `sync.push` to send work,
+ * `sync.pull` to read it — which is what non-negotiable 3 requires; each mutation is then
+ * checked against its own.
  */
 export interface SyncSession {
   readonly ctx: RequestContext;
@@ -165,15 +166,15 @@ export interface SyncSession {
   run<T>(fn: (db: TenantDb, ctx: RequestContext) => Promise<T>): Promise<T>;
 }
 
-export async function openSyncSession(): Promise<SyncSession> {
+export async function openSyncSession(permission: Permission): Promise<SyncSession> {
   const session = await getSession();
   if (!session) throw new AuthError('Not signed in', 401);
 
   const membership = await getMembership();
   if (!membership) throw new AuthError('No active membership for this organisation', 401);
 
-  if (!membershipHas(membership, 'sync.push')) {
-    throw new AuthError('Permission denied: sync.push', 403);
+  if (!membershipHas(membership, permission)) {
+    throw new AuthError(`Permission denied: ${permission}`, 403);
   }
 
   const ctx: RequestContext = { ...membership, email: session.email };
@@ -314,6 +315,29 @@ export async function canAny(permissions: readonly Permission[]): Promise<boolea
  * assigned to it; an ENGINEER only visits assigned to them. RLS pins the tenant but
  * cannot express these, so every list query composes this into its `where`.
  */
+/**
+ * The visits one device may hold, for the handset pull.
+ *
+ * Deliberately not `visibilityFilter`, and deliberately without its `default: {}`. That
+ * one narrows a tenant-wide query by role, and an office role falls through it to see
+ * everything, which is right for a screen behind `job.read`. This one answers a different
+ * question — "which visits is *this caller* attending" — and the answer for a role with no
+ * assignments is none, not all. An admin who installs the app sees an empty day.
+ *
+ * Keeping the fall-through out is the whole point: it means no role, present or future,
+ * can turn the handset endpoint into a tenant dump.
+ */
+export function assignedVisitFilter(ctx: MembershipContext) {
+  if (ctx.role === 'SUBCONTRACTOR') {
+    // Assignments name the firm, not the individual, so a subcontractor's device sees
+    // what the firm was given. Their membership carries no subcontractor: nothing.
+    return ctx.subcontractorId
+      ? { assignments: { some: { subcontractorId: ctx.subcontractorId } } }
+      : { id: '00000000-0000-0000-0000-000000000000' };
+  }
+  return { assignments: { some: { userId: ctx.userId } } };
+}
+
 export function visibilityFilter(ctx: MembershipContext) {
   switch (ctx.role) {
     case 'CLIENT':

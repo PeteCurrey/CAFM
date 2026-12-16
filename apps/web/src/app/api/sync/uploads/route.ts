@@ -24,7 +24,7 @@ const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 export async function POST(request: Request): Promise<Response> {
   let session;
   try {
-    session = await openSyncSession();
+    session = await openSyncSession('sync.push');
   } catch (error) {
     if (error instanceof AuthError) {
       return problem(

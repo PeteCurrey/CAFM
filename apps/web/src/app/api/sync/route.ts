@@ -1,5 +1,38 @@
 import { AuthError, openSyncSession } from '../../../server/auth';
 import { applyBatch, syncRequest } from '../../../server/sync/dispatch';
+import { pullAssignedWork } from '../../../server/queries/handset';
+
+/**
+ * What a handset may read.
+ *
+ * `since` is the `syncedAt` of the previous pull; absent, the device gets everything in
+ * scope, which is what a new phone or a wiped cache needs. The window is the server's to
+ * decide, not the caller's: a device cannot ask for a wider horizon, more history, or
+ * anyone else's work, because none of those are parameters.
+ */
+export async function GET(request: Request): Promise<Response> {
+  let session;
+  try {
+    session = await openSyncSession('sync.pull');
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return problem(error.status, error.status === 401 ? 'unauthenticated' : 'forbidden', error.message);
+    }
+    throw error;
+  }
+
+  const raw = new URL(request.url).searchParams.get('since');
+  let since: Date | null = null;
+  if (raw !== null) {
+    since = new Date(raw);
+    if (Number.isNaN(since.getTime())) {
+      return problem(400, 'malformed_since', '`since` must be an ISO 8601 instant');
+    }
+  }
+
+  const pull = await session.run((db, ctx) => pullAssignedWork(db, ctx, { since }));
+  return Response.json(pull);
+}
 
 /**
  * Where a handset pushes the work it did offline.
@@ -12,7 +45,7 @@ import { applyBatch, syncRequest } from '../../../server/sync/dispatch';
 export async function POST(request: Request): Promise<Response> {
   let session;
   try {
-    session = await openSyncSession();
+    session = await openSyncSession('sync.push');
   } catch (error) {
     if (error instanceof AuthError) {
       return problem(error.status, error.status === 401 ? 'unauthenticated' : 'forbidden', error.message);

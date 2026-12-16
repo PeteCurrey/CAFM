@@ -86,6 +86,9 @@ each mutation exactly once while receiving some of them twice.
   assertions, no device. `nextSequence` reads a durable counter rather than
   `max(sequence) + 1`, which would hand out a number again once a stream drained — and
   ordering is the one thing the queue sells.
+- This ADR covers sending only. How a handset *reads* its work, and how it learns that a
+  visit stopped being its own, is ADR 0006 — a different problem, because the device is the
+  author of what it sends and merely a reader of what it receives.
 - The engine owns no timer: the host calls `flush()`. On the handset that host is the
   Today screen and its pull-to-refresh, which calls `resume()` first, because a reconnect
   is new information and anything waiting out a backoff is due again.
