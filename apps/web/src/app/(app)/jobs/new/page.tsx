@@ -1,4 +1,4 @@
-import { requireContext } from '../../../../server/auth';
+import { requirePage } from '../../../../server/auth';
 import { loadJobPicklists } from '../../../../server/queries/picklists';
 import { NewJobForm } from './form';
 
@@ -6,7 +6,7 @@ export const metadata = { title: 'New job' };
 export const dynamic = 'force-dynamic';
 
 export default async function NewJobPage() {
-  const { sites, assets } = await requireContext('job.write', (db, ctx) =>
+  const { sites, assets } = await requirePage('job.write', (db, ctx) =>
     loadJobPicklists(db, ctx),
   );
 

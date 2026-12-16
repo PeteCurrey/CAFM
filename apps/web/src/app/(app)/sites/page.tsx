@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { requireContext } from '../../../server/auth';
+import { requirePage } from '../../../server/auth';
 import { listSites } from '../../../server/queries/sites';
 
 export const metadata = { title: 'Sites' };
@@ -14,7 +14,7 @@ export default async function SitesPage({
   const sp = await searchParams;
   const search = typeof sp.q === 'string' && sp.q.trim() ? sp.q.trim() : undefined;
 
-  const sites = await requireContext('site.read', (db, ctx) => listSites(db, ctx, search));
+  const sites = await requirePage('site.read', (db, ctx) => listSites(db, ctx, search));
 
   return (
     <div className="flex flex-col gap-6 pt-4">

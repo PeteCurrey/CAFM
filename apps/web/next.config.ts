@@ -7,6 +7,14 @@ import type { NextConfig } from 'next';
 config({ path: new URL('../../.env', import.meta.url).pathname });
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Lets a page answer a permission failure with `forbidden()` — a real 403 and the
+    // forbidden UI — instead of throwing into the error boundary, which rendered every
+    // denial as a 500. Experimental, and confined to `requirePage` in src/server/auth.ts,
+    // so replacing it later touches one file.
+    authInterrupts: true,
+  },
+
   reactStrictMode: true,
   // Shared workspace package, shipped as TypeScript source rather than built output so
   // the web app and the Expo engineer app compile it with their own toolchains.

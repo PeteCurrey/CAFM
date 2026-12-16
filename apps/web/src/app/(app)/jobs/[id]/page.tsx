@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { canAny, requireContext, requireContextAny } from '../../../../server/auth';
+import { canAny, requirePage, requirePageAny } from '../../../../server/auth';
 import { getJobDetail } from '../../../../server/queries/jobs';
 import { getOrgSummary } from '../../../../server/queries/org';
 import { loadBoard } from '../../../../server/queries/schedule';
@@ -37,7 +37,7 @@ const VISIT_STATUS_LABEL: Record<string, string> = {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const job = await requireContextAny(JOB_READ_ANY, (db, ctx) => getJobDetail(db, ctx, id));
+  const job = await requirePageAny(JOB_READ_ANY, (db, ctx) => getJobDetail(db, ctx, id));
   return { title: job ? `${job.reference} · ${job.title}` : 'Job' };
 }
 
@@ -45,7 +45,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const now = new Date();
 
-  const { org, job } = await requireContextAny(JOB_READ_ANY, async (db, ctx) => ({
+  const { org, job } = await requirePageAny(JOB_READ_ANY, async (db, ctx) => ({
     org: await getOrgSummary(db, ctx),
     job: await getJobDetail(db, ctx, id, now),
   }));
@@ -61,7 +61,7 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   // Who the visit could be given to. Only loaded for someone who may dispatch, so a
   // client user never receives the tenant's staff list.
   const resources = canDispatch
-    ? await requireContext('job.dispatch', async (db, ctx) => {
+    ? await requirePage('job.dispatch', async (db, ctx) => {
         const board = await loadBoard(db, ctx, now, now, now);
         return board.resources;
       })

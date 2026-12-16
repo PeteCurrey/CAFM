@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireContext } from '../../../../server/auth';
+import { requirePage } from '../../../../server/auth';
 import { getSiteDetail } from '../../../../server/queries/sites';
 import { getOrgSummary } from '../../../../server/queries/org';
 import { PriorityBadge, statusLabel } from '../../../../components/badges';
@@ -32,14 +32,14 @@ const PPM_COLOUR: Record<string, string> = {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const site = await requireContext('site.read', (db, ctx) => getSiteDetail(db, ctx, id));
+  const site = await requirePage('site.read', (db, ctx) => getSiteDetail(db, ctx, id));
   return { title: site ? site.name : 'Site' };
 }
 
 export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  const { org, site } = await requireContext('site.read', async (db, ctx) => ({
+  const { org, site } = await requirePage('site.read', async (db, ctx) => ({
     org: await getOrgSummary(db, ctx),
     site: await getSiteDetail(db, ctx, id),
   }));

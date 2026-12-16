@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Route } from 'next';
-import { requireContext } from '../../../server/auth';
+import { requirePage } from '../../../server/auth';
 import { loadBoard, unscheduledJobs } from '../../../server/queries/schedule';
 import { getOrgSummary } from '../../../server/queries/org';
 import { PriorityBadge, SlaBadge } from '../../../components/badges';
@@ -44,7 +44,7 @@ export default async function SchedulePage({
   const sp = await searchParams;
   const now = new Date();
 
-  const { org, board, waiting } = await requireContext('job.dispatch', async (db, ctx) => {
+  const { org, board, waiting } = await requirePage('job.dispatch', async (db, ctx) => {
     const summary = await getOrgSummary(db, ctx);
     const requested = typeof sp.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sp.day)
       ? sp.day

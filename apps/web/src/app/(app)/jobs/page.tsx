@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Route } from 'next';
-import { canAny, requireContextAny } from '../../../server/auth';
+import { canAny, requirePageAny } from '../../../server/auth';
 import { jobStatusCounts, listJobs, type JobListFilters } from '../../../server/queries/jobs';
 import { getOrgSummary } from '../../../server/queries/org';
 import { JOB_READ_ANY } from '@cafm/domain/permissions';
@@ -43,7 +43,7 @@ export default async function JobsPage({
     page: Number(sp.page) > 0 ? Number(sp.page) : 1,
   };
 
-  const { org, result, counts } = await requireContextAny(JOB_READ_ANY, async (db, ctx) => ({
+  const { org, result, counts } = await requirePageAny(JOB_READ_ANY, async (db, ctx) => ({
     org: await getOrgSummary(db, ctx),
     result: await listJobs(db, ctx, filters, now),
     counts: await jobStatusCounts(db, ctx),

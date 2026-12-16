@@ -1,10 +1,11 @@
-import Link from 'next/link';
-import type { Route } from 'next';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { canAny, getMembership, getSession, requireContextAny } from '../../server/auth';
 import { getOrgSummary } from '../../server/queries/org';
-import { NavLink } from '../../components/nav-link';
+import { Sidebar, type NavSection } from '../../components/sidebar';
 import { JOB_READ_ANY, type Permission } from '@cafm/domain/permissions';
+import type { NavItem } from '../../components/sidebar';
+import { NAV_COOKIE, isCollapsed } from '../../lib/nav-preference';
 
 /**
  * The office shell.
@@ -14,10 +15,33 @@ import { JOB_READ_ANY, type Permission } from '@cafm/domain/permissions';
  * courtesy and never a control.
  */
 
-const NAV: { href: Route; label: string; permissions: readonly Permission[] }[] = [
-  { href: '/jobs', label: 'Jobs', permissions: JOB_READ_ANY },
-  { href: '/schedule', label: 'Schedule', permissions: ['job.dispatch'] },
-  { href: '/sites', label: 'Sites', permissions: ['site.read'] },
+interface NavSpec {
+  heading?: string;
+  items: (NavItem & { permissions: readonly Permission[] })[];
+}
+
+const NAV: NavSpec[] = [
+  {
+    items: [
+      { href: '/jobs', label: 'Jobs', icon: 'jobs', permissions: JOB_READ_ANY },
+      { href: '/schedule', label: 'Schedule', icon: 'schedule', permissions: ['job.dispatch'] },
+      { href: '/sites', label: 'Sites', icon: 'sites', permissions: ['site.read'] },
+    ],
+  },
+  {
+    heading: 'Settings',
+    items: [
+      // Everyone can reach their own details; there is no permission for being yourself.
+      { href: '/settings/profile', label: 'Your details', icon: 'person', permissions: [] },
+      { href: '/settings/people', label: 'People', icon: 'people', permissions: ['user.manage'] },
+      {
+        href: '/settings/organisation',
+        label: 'Organisation',
+        icon: 'organisation',
+        permissions: ['org.manage'],
+      },
+    ],
+  },
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -29,45 +53,33 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const org = await requireContextAny(JOB_READ_ANY, (db, ctx) => getOrgSummary(db, ctx));
 
-  const visible: typeof NAV = [];
-  for (const item of NAV) {
-    if (await canAny(item.permissions)) visible.push(item);
+  const sections: NavSection[] = [];
+  for (const section of NAV) {
+    const items: NavItem[] = [];
+    for (const { permissions, ...item } of section.items) {
+      if (permissions.length === 0 || (await canAny(permissions))) items.push(item);
+    }
+    if (items.length > 0) {
+      sections.push(section.heading === undefined ? { items } : { heading: section.heading, items });
+    }
   }
 
+  // Read server-side so the rail renders at its real width on the first paint. Deciding
+  // this on the client would show every page a flash of the wrong layout.
+  const jar = await cookies();
+  const collapsed = isCollapsed(jar.get(NAV_COOKIE)?.value);
+
   return (
-    <div className="min-h-dvh">
-      <header className="sticky top-0 z-10 bg-[var(--color-surface)]/85 backdrop-blur">
-        <div className="mx-auto flex max-w-[110rem] items-center gap-6 px-8 py-4">
-          <Link
-            href="/jobs"
-            className="text-sm tracking-[0.12em] uppercase text-[var(--color-ink)]"
-          >
-            {org.name}
-          </Link>
-
-          <nav className="flex items-center gap-1 rounded-full border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-1 text-sm">
-            {visible.map((item) => (
-              <NavLink key={item.href} href={item.href} label={item.label} />
-            ))}
-          </nav>
-
-          <div className="ml-auto flex items-center gap-4 text-xs text-[var(--color-ink-muted)]">
-            <span className="flex flex-col items-end leading-tight">
-              <span className="text-[var(--color-ink)]">{session.email}</span>
-              <span className="tracking-[0.08em] uppercase">{membership.role.toLowerCase()}</span>
-            </span>
-            <form action="/sign-in/out" method="post">
-              <button
-                type="submit"
-                className="rounded-full border border-[var(--color-line)] bg-[var(--color-surface-raised)] px-4 py-1.5 transition-colors hover:bg-[var(--color-hover)]"
-              >
-                Sign out
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
-      <main className="mx-auto max-w-[110rem] px-8 pb-12 pt-2">{children}</main>
+    <div className="flex min-h-dvh">
+      <Sidebar
+        sections={sections}
+        org={{ name: org.name }}
+        user={{ email: session.email, role: membership.role }}
+        defaultCollapsed={collapsed}
+      />
+      <main className="min-w-0 flex-1 px-8 pb-12 pt-6">
+        <div className="mx-auto max-w-[95rem]">{children}</div>
+      </main>
     </div>
   );
 }

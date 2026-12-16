@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import { forbidden, unauthorized } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { adminDb, withTenant, type TenantDb } from './db';
 import {
@@ -166,6 +167,91 @@ export async function requireContextAny<T>(
 
   const ctx: RequestContext = { ...membership, email: session.email };
   return withTenant(membership.orgId, (db) => fn(db, ctx));
+}
+
+/**
+ * For operations on the caller's own row, and nothing else.
+ *
+ * Non-negotiable 3 says a bare session check is never sufficient, and it is right: it
+ * exists to stop broad data access hiding behind "they're logged in". Editing your own
+ * name is the one case where identity *is* the authorisation, because there is no
+ * permission that could express it — every member has it, over exactly one row.
+ *
+ * The constraint that keeps this from becoming a loophole lives in the callee: anything
+ * reached through here must be pinned to `ctx.userId`. If an operation takes an id from
+ * the caller, it is not self-scoped and belongs behind `requireContext` with a named
+ * permission instead.
+ */
+export async function requireMember<T>(
+  fn: (db: TenantDb, ctx: RequestContext) => Promise<T>,
+): Promise<T> {
+  const session = await getSession();
+  if (!session) throw new AuthError('Not signed in', 401);
+
+  const membership = await getMembership();
+  if (!membership) throw new AuthError('No active membership for this organisation', 401);
+
+  const ctx: RequestContext = { ...membership, email: session.email };
+  return withTenant(membership.orgId, (db) => fn(db, ctx));
+}
+
+/**
+ * `requireContext` for a page, answering a refusal with a status instead of an error.
+ *
+ * A thrown `AuthError` reaches the error boundary, and the browser gets a 500 — which
+ * says "we broke" when the truth is "you may not". Pages go through here so a denial is a
+ * 403 with the forbidden UI, and a missing session is a 401.
+ *
+ * Server actions deliberately keep `requireContext`: an action that navigates to a
+ * forbidden page loses the form, where returning the refusal into the form does not.
+ */
+export async function requirePage<T>(
+  permission: Permission,
+  fn: (db: TenantDb, ctx: RequestContext) => Promise<T>,
+): Promise<T> {
+  try {
+    return await requireContext(permission, fn);
+  } catch (error) {
+    throw asInterrupt(error);
+  }
+}
+
+/** As `requirePage`, satisfied by any one of `permissions`. */
+export async function requirePageAny<T>(
+  permissions: readonly Permission[],
+  fn: (db: TenantDb, ctx: RequestContext) => Promise<T>,
+): Promise<T> {
+  try {
+    return await requireContextAny(permissions, fn);
+  } catch (error) {
+    throw asInterrupt(error);
+  }
+}
+
+/** As `requireMember`, for a page. */
+export async function requireMemberPage<T>(
+  fn: (db: TenantDb, ctx: RequestContext) => Promise<T>,
+): Promise<T> {
+  try {
+    return await requireMember(fn);
+  } catch (error) {
+    throw asInterrupt(error);
+  }
+}
+
+/**
+ * Turn an `AuthError` into the matching Next interrupt, and re-throw anything else.
+ *
+ * `forbidden()` and `unauthorized()` work by throwing, so this never returns normally for
+ * an `AuthError`; the `throw` at each call site is what makes that obvious to a reader
+ * and to the type checker.
+ */
+function asInterrupt(error: unknown): never {
+  if (error instanceof AuthError) {
+    if (error.status === 403) forbidden();
+    if (error.status === 401) unauthorized();
+  }
+  throw error;
 }
 
 /** Assert a permission without opening a transaction. For rendering decisions. */

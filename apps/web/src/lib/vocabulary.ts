@@ -1,4 +1,4 @@
-import type { ClockStopReason, JobPriority } from '../../generated/prisma/enums';
+import type { ClockStopReason, JobPriority, MembershipRole } from '../../generated/prisma/enums';
 
 /**
  * Enum labels, in one place.
@@ -39,4 +39,16 @@ export const PRIORITY_LABEL: Record<JobPriority, string> = {
   P2_URGENT: 'P2 — urgent',
   P3_ROUTINE: 'P3 — routine',
   P4_PLANNED: 'P4 — planned',
+};
+
+/** Roles as a person would say them. AUDITOR is read-only across the tenant. */
+export const ROLE_LABEL: Record<MembershipRole, string> = {
+  OWNER: 'Owner',
+  ADMIN: 'Administrator',
+  OPERATIONS: 'Operations',
+  FINANCE: 'Finance',
+  ENGINEER: 'Engineer',
+  SUBCONTRACTOR: 'Subcontractor',
+  CLIENT: 'Client',
+  AUDITOR: 'Auditor',
 };
