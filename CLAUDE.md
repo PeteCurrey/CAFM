@@ -72,7 +72,7 @@ packages/domain/src/coverage.ts   coverage calendars, SLA clock, clock-stops
 packages/domain/src/ppm.ts        maintenance recurrence and compliance state
 packages/domain/src/costing.ts    cost lines and job margin
 packages/domain/src/permissions.ts  roles → permissions
-packages/domain/src/scanning.ts   decoding what a barcode scanner hands you
+packages/domain/src/scanning.ts   decoding scans, and which scan sources a handset has
 packages/domain/tests/            pure-function tests; exhaustive by design
 ```
 
@@ -84,6 +84,11 @@ will still fail the build.
 That is what makes it cheap to test exhaustively, and it is where the rules that must not
 be wrong live. The Expo engineer app compiles it too, so it can never reach for Prisma or a
 request context. Keep it that way.
+
+It also carries **no DOM lib and no `@types`**, on purpose: the Expo app has neither. That
+rules out browser globals a server would let you get away with — `URL` especially, whose
+React Native implementation is incomplete. Verify with `npm run typecheck`, which covers
+every workspace; `tsc -p apps/web` alone will not catch it.
 
 ## Commands
 

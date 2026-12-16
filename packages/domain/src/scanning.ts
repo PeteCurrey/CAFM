@@ -215,16 +215,19 @@ function stripAimPrefix(data: string): { body: string; symbology: string | null 
 function urlCandidates(value: string): ScanCandidate[] {
   if (!/^https?:\/\//iu.test(value)) return [];
 
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return [];
-  }
+  // Parsed by hand rather than with `URL`. This package compiles into the Expo app, and
+  // React Native's built-in `URL` is incomplete — `searchParams` in particular — so using
+  // it would typecheck here and misbehave on a handset. The shapes we need are simple.
+  const withoutScheme = value.replace(/^https?:\/\//iu, '');
+  const withoutFragment = withoutScheme.split('#', 1)[0] ?? '';
+  const queryAt = withoutFragment.indexOf('?');
+  const pathAndAuthority = queryAt === -1 ? withoutFragment : withoutFragment.slice(0, queryAt);
+  const query = queryAt === -1 ? '' : withoutFragment.slice(queryAt + 1);
 
   const candidates: ScanCandidate[] = [];
 
-  const segments = url.pathname.split('/').filter((segment) => segment.length > 0);
+  // The first segment is the host, which never identifies an asset.
+  const segments = pathAndAuthority.split('/').slice(1).filter((segment) => segment.length > 0);
   const last = segments.at(-1);
   if (last !== undefined) {
     const decoded = safeDecode(last);
@@ -234,9 +237,14 @@ function urlCandidates(value: string): ScanCandidate[] {
   }
 
   // `?t=` and `?token=` cover the query-string form of the same code.
-  for (const parameter of ['t', 'token']) {
-    const found = url.searchParams.get(parameter);
-    if (found !== null && found.length > 0) {
+  for (const pair of query.split('&')) {
+    if (pair.length === 0) continue;
+    const equals = pair.indexOf('=');
+    if (equals === -1) continue;
+    const name = pair.slice(0, equals);
+    if (name !== 't' && name !== 'token') continue;
+    const found = safeDecode(pair.slice(equals + 1));
+    if (found.length > 0) {
       candidates.push({ key: normaliseIdentifier(found), kind: 'QR_TOKEN', source: 'URL_QUERY' });
     }
   }
@@ -451,4 +459,154 @@ function dedupe(candidates: readonly ScanCandidate[]): ScanCandidate[] {
 export function isPlausibleIdentifier(value: string): boolean {
   const normalised = normaliseIdentifier(value);
   return normalised.length >= 3 && normalised.length <= 128;
+}
+
+// ─── Where scans come from ──────────────────────────────────────────────────
+//
+// The decoder above does not care which device produced a string. The shell does: it has
+// to offer the engineer whatever this handset can actually do, prefer the fastest of
+// them, and keep working when the best one is missing.
+//
+// Platform code lives in the app; everything here is pure, so transport selection can be
+// tested exhaustively rather than discovered on a handset in a plant room.
+
+/**
+ * Why a transport is or is not usable right now.
+ *
+ * `NOT_IMPLEMENTED` is deliberately an ordinary unavailable state rather than a special
+ * case. The hardware imager cannot be proved without a Zebra device in hand, so it is
+ * declared and reports this until one is (ADR 0004). The app must behave identically
+ * whether a transport is missing because the platform lacks it or because we have not
+ * built it: that is what makes the native module a drop-in, and it is why no caller is
+ * allowed to branch on this field outside a diagnostics screen.
+ */
+export type TransportAvailability =
+  | 'AVAILABLE'
+  /** iOS has no trigger imager, and never will. */
+  | 'UNSUPPORTED_PLATFORM'
+  /** Declared, not yet built. Awaiting a device to prove it against. */
+  | 'NOT_IMPLEMENTED'
+  /** Right platform, no such hardware — an Android phone rather than a TC-series handset. */
+  | 'HARDWARE_ABSENT'
+  | 'PERMISSION_DENIED'
+  /** Not yet asked for. The shell may prompt.  */
+  | 'PERMISSION_PENDING';
+
+export interface ScanSourceStatus {
+  readonly transport: ScanTransport;
+  readonly availability: TransportAvailability;
+  /**
+   * Operator-facing explanation, for the diagnostics screen only.
+   *
+   * Never shown on the scanning screen: an engineer who cannot use the trigger needs the
+   * camera, not an explanation of why the trigger is absent.
+   */
+  readonly detail?: string | undefined;
+}
+
+/**
+ * What a platform implementation must provide.
+ *
+ * One shape covers all four: a DataWedge broadcast receiver, an NFC session, a camera
+ * frame callback and a text field all deliver scans over time and need tearing down.
+ */
+export interface ScanSource {
+  readonly transport: ScanTransport;
+  status(): Promise<ScanSourceStatus>;
+  /** Start delivering scans. Resolves to a teardown the caller must run. */
+  listen(onScan: (scan: RawScan) => void): Promise<() => void>;
+}
+
+/**
+ * Preference order, fastest first.
+ *
+ * A hardware trigger scans around three times faster than a camera, which is the whole
+ * reason the Android handsets exist. NFC comes next: a tap is quicker than framing a
+ * damaged label, and tags survive plant rooms that printed labels do not. Manual entry is
+ * last and is never removed — an engineer with a cracked lens and a painted-over label
+ * still has to reach the asset.
+ */
+export const TRANSPORT_PREFERENCE: readonly ScanTransport[] = [
+  'HARDWARE_IMAGER',
+  'NFC',
+  'CAMERA',
+  'MANUAL',
+];
+
+/**
+ * The scaffold: what the engineer app starts from before it asks the handset anything.
+ *
+ * Flipping `HARDWARE_IMAGER` to `AVAILABLE` is the entire app-side change when the
+ * DataWedge module lands. Nothing else branches on it.
+ */
+export const DEFAULT_SCAN_SOURCES: readonly ScanSourceStatus[] = [
+  {
+    transport: 'HARDWARE_IMAGER',
+    availability: 'NOT_IMPLEMENTED',
+    detail: 'Awaiting a Zebra handset to verify the DataWedge integration against.',
+  },
+  { transport: 'NFC', availability: 'PERMISSION_PENDING' },
+  { transport: 'CAMERA', availability: 'PERMISSION_PENDING' },
+  { transport: 'MANUAL', availability: 'AVAILABLE' },
+];
+
+/** Transports usable right now, best first. */
+export function availableTransports(
+  statuses: readonly ScanSourceStatus[],
+): ScanTransport[] {
+  const usable = new Set(
+    statuses
+      .filter((status) => status.availability === 'AVAILABLE')
+      .map((status) => status.transport),
+  );
+  return TRANSPORT_PREFERENCE.filter((transport) => usable.has(transport));
+}
+
+/**
+ * The transport to scan with, or `null` when the handset can do nothing at all.
+ *
+ * `null` should be unreachable in the app, because manual entry is always available — but
+ * returning it is honest, and a screen that renders nothing is better than one that
+ * pretends a trigger exists.
+ */
+export function selectScanTransport(
+  statuses: readonly ScanSourceStatus[],
+): ScanTransport | null {
+  return availableTransports(statuses)[0] ?? null;
+}
+
+/**
+ * Whether asking the engineer for a permission could unlock something better.
+ *
+ * Used to decide whether to prompt on opening the scanner. There is no point asking for
+ * the camera on a handset whose trigger already works.
+ */
+export function shouldRequestPermission(
+  statuses: readonly ScanSourceStatus[],
+  transport: ScanTransport,
+): boolean {
+  const status = statuses.find((candidate) => candidate.transport === transport);
+  if (status?.availability !== 'PERMISSION_PENDING') return false;
+
+  const current = selectScanTransport(statuses);
+  if (current === null) return true;
+
+  // Only worth prompting if this transport would be preferred over what we already have.
+  return TRANSPORT_PREFERENCE.indexOf(transport) < TRANSPORT_PREFERENCE.indexOf(current);
+}
+
+/**
+ * Apply a platform answer to the status set.
+ *
+ * Returns a new set, so the shell can hold it in state without mutating what it was given.
+ */
+export function withStatus(
+  statuses: readonly ScanSourceStatus[],
+  status: ScanSourceStatus,
+): ScanSourceStatus[] {
+  const others = statuses.filter((candidate) => candidate.transport !== status.transport);
+  return [...others, status].sort(
+    (a, b) =>
+      TRANSPORT_PREFERENCE.indexOf(a.transport) - TRANSPORT_PREFERENCE.indexOf(b.transport),
+  );
 }

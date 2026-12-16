@@ -36,7 +36,8 @@ Three consequences, in order of how expensive they are to retrofit:
    The app must never branch on whether a scan came from an imager, a camera, an NFC tap
    or a keyboard.
 3. **The DataWedge integration is an Expo config plugin,** Android-only, degrading silently
-   to the camera everywhere else.
+   to the camera everywhere else. The plugin itself is **deferred until a Zebra handset is
+   available to prove it against**; the seam it plugs into is built now (see below).
 
 ## Why a table rather than columns
 
@@ -69,9 +70,26 @@ Passing the attended site to `resolveScan` is what makes ambiguity rare rather t
 constant: fifty units share a product code across the portfolio, but only two or three sit
 on any one site.
 
+## The capability scaffold, and why it ships before the module
+
+`DEFAULT_SCAN_SOURCES` declares all four transports and marks the hardware imager
+`NOT_IMPLEMENTED`. The shell asks which transports are usable and takes the best one;
+`TRANSPORT_PREFERENCE` puts the trigger first, then NFC, then the camera, with manual entry
+last and never removed.
+
+The property that makes this a scaffold rather than a placeholder: **`NOT_IMPLEMENTED` is
+an ordinary unavailable state, indistinguishable from `UNSUPPORTED_PLATFORM` to every
+caller outside a diagnostics screen.** Three tests assert exactly that, and they fail if
+the distinction ever leaks into behaviour. The whole app-side change when a device arrives
+is flipping one status to `AVAILABLE`.
+
+Deferring the module costs nothing architecturally and avoids the worse outcome: a native
+integration written against documentation, merged unproven, and discovered to be wrong on
+the day it is first demonstrated on a customer's handset.
+
 ## Cost
 
-Three to four days for the DataWedge config plugin, Android only. The identifier model and
+Three to four days for the DataWedge config plugin, Android only, once a device exists. The identifier model and
 the decoder were built with Phase 2's foundations and cost little extra there.
 
 The decoder earns its keep on the quirks, which are not optional: DataWedge appends a
@@ -89,7 +107,11 @@ working in a demo and scanning working on a label printed in 2011.
   them is convenient and would eventually put an engineer in front of the wrong unit. Where
   a client's labelling genuinely varies, record both.
 - The DataWedge plugin cannot be verified in CI or in this container. It needs a real
-  TC-series device, and until one is in hand that path is written but unproven.
+  TC-series device, so it is declared and deferred rather than written blind.
+- `packages/domain` must not use `URL`. React Native's implementation is incomplete —
+  `searchParams` in particular — so URL parsing in the decoder is done by hand. This
+  package's `tsconfig` deliberately carries no DOM lib, which is what caught it; check with
+  `npm run typecheck` (all workspaces) rather than `tsc -p apps/web`, which would not have.
 - iOS is the reference platform for polish, Android for constraints: if the sync engine
   works inside iOS's background limits and the UI works on a five-year-old Samsung, it
   works everywhere.

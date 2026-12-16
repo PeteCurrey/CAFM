@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_SCAN_SOURCES,
   IDENTIFIER_KINDS,
   IDENTIFIES_ONE_ASSET,
+  TRANSPORT_PREFERENCE,
+  availableTransports,
   decodeScan,
   isPlausibleIdentifier,
   normaliseIdentifier,
+  selectScanTransport,
+  shouldRequestPermission,
+  withStatus,
   type CandidateSource,
   type IdentifierKind,
   type RawScan,
+  type ScanSourceStatus,
   type ScanTransport,
+  type TransportAvailability,
 } from '../src/scanning.js';
 
 /**
@@ -316,5 +324,134 @@ describe('isPlausibleIdentifier', () => {
   it('rejects something longer than any printed identifier', () => {
     expect(isPlausibleIdentifier('X'.repeat(129))).toBe(false);
     expect(isPlausibleIdentifier('X'.repeat(128))).toBe(true);
+  });
+});
+
+describe('scan source capability', () => {
+  const status = (
+    transport: ScanTransport,
+    availability: TransportAvailability,
+  ): ScanSourceStatus => ({ transport, availability });
+
+  const all = (availability: TransportAvailability): ScanSourceStatus[] =>
+    TRANSPORT_PREFERENCE.map((transport) => status(transport, availability));
+
+  it('prefers the hardware trigger when it is there', () => {
+    // Roughly three times faster than the camera, which is why the handsets exist.
+    expect(selectScanTransport(all('AVAILABLE'))).toBe('HARDWARE_IMAGER');
+  });
+
+  it('falls back through NFC to the camera', () => {
+    const statuses = [
+      status('HARDWARE_IMAGER', 'UNSUPPORTED_PLATFORM'),
+      status('NFC', 'AVAILABLE'),
+      status('CAMERA', 'AVAILABLE'),
+      status('MANUAL', 'AVAILABLE'),
+    ];
+    expect(selectScanTransport(statuses)).toBe('NFC');
+
+    const noNfc = withStatus(statuses, status('NFC', 'HARDWARE_ABSENT'));
+    expect(selectScanTransport(noNfc)).toBe('CAMERA');
+  });
+
+  it('leaves manual entry when nothing else works', () => {
+    // A cracked lens and a painted-over label still has to reach the asset.
+    const statuses = [
+      status('HARDWARE_IMAGER', 'UNSUPPORTED_PLATFORM'),
+      status('NFC', 'HARDWARE_ABSENT'),
+      status('CAMERA', 'PERMISSION_DENIED'),
+      status('MANUAL', 'AVAILABLE'),
+    ];
+    expect(selectScanTransport(statuses)).toBe('MANUAL');
+    expect(availableTransports(statuses)).toEqual(['MANUAL']);
+  });
+
+  it('reports nothing rather than pretending, when the handset can do nothing', () => {
+    expect(selectScanTransport(all('PERMISSION_DENIED'))).toBeNull();
+    expect(selectScanTransport([])).toBeNull();
+  });
+
+  it('orders available transports by preference, not by input order', () => {
+    const shuffled = [
+      status('MANUAL', 'AVAILABLE'),
+      status('CAMERA', 'AVAILABLE'),
+      status('HARDWARE_IMAGER', 'AVAILABLE'),
+    ];
+    expect(availableTransports(shuffled)).toEqual(['HARDWARE_IMAGER', 'CAMERA', 'MANUAL']);
+  });
+
+  /**
+   * The property that makes the native module a drop-in: an unbuilt transport and an
+   * impossible one must be indistinguishable to every caller outside diagnostics.
+   */
+  it('treats NOT_IMPLEMENTED exactly like UNSUPPORTED_PLATFORM', () => {
+    const unbuilt = [
+      status('HARDWARE_IMAGER', 'NOT_IMPLEMENTED'),
+      status('CAMERA', 'AVAILABLE'),
+      status('MANUAL', 'AVAILABLE'),
+    ];
+    const impossible = [
+      status('HARDWARE_IMAGER', 'UNSUPPORTED_PLATFORM'),
+      status('CAMERA', 'AVAILABLE'),
+      status('MANUAL', 'AVAILABLE'),
+    ];
+
+    expect(selectScanTransport(unbuilt)).toBe(selectScanTransport(impossible));
+    expect(availableTransports(unbuilt)).toEqual(availableTransports(impossible));
+    expect(shouldRequestPermission(unbuilt, 'CAMERA'))
+      .toBe(shouldRequestPermission(impossible, 'CAMERA'));
+  });
+
+  it('becomes the preferred transport the moment the module lands', () => {
+    // The entire app-side change when a Zebra device is available to test against.
+    const before = DEFAULT_SCAN_SOURCES;
+    const after = withStatus(before, status('HARDWARE_IMAGER', 'AVAILABLE'));
+    expect(selectScanTransport(after)).toBe('HARDWARE_IMAGER');
+  });
+});
+
+describe('DEFAULT_SCAN_SOURCES', () => {
+  it('declares the hardware imager as unbuilt, not as absent', () => {
+    // It is deferred pending a device to prove it against, and the status says so rather
+    // than quietly claiming the platform cannot do it.
+    const imager = DEFAULT_SCAN_SOURCES.find((s) => s.transport === 'HARDWARE_IMAGER');
+    expect(imager?.availability).toBe('NOT_IMPLEMENTED');
+    expect(imager?.detail).toMatch(/zebra/i);
+  });
+
+  it('can always fall back to manual entry before any permission is granted', () => {
+    expect(selectScanTransport(DEFAULT_SCAN_SOURCES)).toBe('MANUAL');
+  });
+
+  it('covers every transport, so none is silently forgotten', () => {
+    expect(DEFAULT_SCAN_SOURCES.map((s) => s.transport).sort())
+      .toEqual([...TRANSPORT_PREFERENCE].sort());
+  });
+});
+
+describe('shouldRequestPermission', () => {
+  it('prompts for the camera when nothing better is available', () => {
+    expect(shouldRequestPermission(DEFAULT_SCAN_SOURCES, 'CAMERA')).toBe(true);
+  });
+
+  it('does not prompt for the camera when the trigger already works', () => {
+    // No point interrupting an engineer for a permission that would not be used.
+    const withTrigger = withStatus(
+      DEFAULT_SCAN_SOURCES,
+      { transport: 'HARDWARE_IMAGER', availability: 'AVAILABLE' },
+    );
+    expect(shouldRequestPermission(withTrigger, 'CAMERA')).toBe(false);
+  });
+
+  it('does not prompt for something already decided', () => {
+    const denied = withStatus(
+      DEFAULT_SCAN_SOURCES,
+      { transport: 'CAMERA', availability: 'PERMISSION_DENIED' },
+    );
+    expect(shouldRequestPermission(denied, 'CAMERA')).toBe(false);
+  });
+
+  it('does not prompt for an unknown transport', () => {
+    expect(shouldRequestPermission([], 'CAMERA')).toBe(false);
   });
 });
