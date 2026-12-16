@@ -1,0 +1,97 @@
+# CAFM — working rules
+
+Compliance-grade CAFM for UK FM contractors. Multi-tenant from the first commit: EntireFM
+is the first tenant, not the only one. See `docs/EntireCAFM-v2-blueprint.md` for the market
+analysis and phase plan, and `docs/architecture.md` for how the pieces fit.
+
+## Non-negotiables
+
+These are the rules that are expensive to retrofit. Break one and the review stops there.
+
+1. **Every tenant-owned table carries `orgId`**, and its primary lookup index leads with
+   `orgId`. No exceptions, including new join tables.
+2. **Nothing that serves a request touches `adminDb`.** Request paths go through
+   `requireContext(permission, fn)` in `src/server/auth.ts`, which resolves the membership,
+   checks the permission and hands back a tenant-pinned client. `adminDb` bypasses
+   row-level security and is for migrations, seeding and platform administration only.
+3. **Authentication is not authorisation.** `if (!session) return 401` is never sufficient.
+   Name the permission. New capability → add a `Permission` in `src/server/permissions.ts`
+   and grant it per role, rather than widening an existing one.
+4. **Money is `Decimal(12,2)`.** Never `Float`, never a JS number. Use `src/domain/money.ts`;
+   round once per line, half-up, before VAT. `net + vat === gross` must hold exactly.
+5. **Work is Job → Visit → Task → Evidence.** A job is the commercial unit; a visit is one
+   attendance. Never add a second engineer or a second date to a job — add a visit.
+6. **SLA arithmetic runs on coverage minutes, not wall-clock.** Always via
+   `src/domain/coverage.ts`, always with the contract's calendar and clock-stops.
+7. **Dates that are dates stay dates.** PPM due dates are `yyyy-mm-dd`, never timestamps.
+   SLA instants are timestamps. Do not mix them.
+8. **`audit_event` is append-only.** The runtime role has no UPDATE or DELETE on it, so a
+   migration is the only way to change that — which is the point.
+9. **Never transcribe SFG20 content.** It is licensed and arrives through the Facilities-iQ
+   sync as a versioned `MaintenanceRegime`. In-house regimes may cite public standards
+   (BS 5839-1, L8 ACoP, LOLER) by reference.
+10. **Archive, don't delete,** anything a client or auditor could later ask for: set
+    `archivedAt`.
+
+## Layout
+
+```
+prisma/schema.prisma      the domain model; read this first
+prisma/migrations/        includes the hand-written row-level-security migration
+src/server/db.ts          adminDb (bypasses RLS) and withTenant (does not)
+src/server/auth.ts        the authorisation boundary — the only way in
+src/server/permissions.ts roles → permissions
+src/server/references.ts  reference numbers, allocated from a counter not count(*)
+src/domain/money.ts       Decimal money, VAT, margin
+src/domain/coverage.ts    coverage calendars, SLA clock, clock-stops
+src/domain/ppm.ts         maintenance recurrence and compliance state
+src/domain/costing.ts     cost lines and job margin
+tests/domain/             pure-function tests; exhaustive by design
+tests/integration/        tenant isolation, proved against real Postgres
+```
+
+`src/domain/*` is pure: no Prisma, no `fetch`, no clock reads except through an argument.
+That is what makes it cheap to test exhaustively, and it is where the rules that must not
+be wrong live. Keep it that way.
+
+## Commands
+
+```bash
+npm run dev          # next dev (Turbopack by default in 16)
+npm run typecheck    # tsc --noEmit
+npm test             # vitest; needs Postgres for tests/integration
+npm run db:migrate   # prisma migrate dev
+npm run db:seed      # EntireFM + a second tenant, so isolation is visible
+```
+
+Local Postgres for tests:
+
+```bash
+pg_ctlcluster 16 main start
+createdb -O cafm cafm_dev && createdb -O cafm cafm_test
+DATABASE_URL="postgresql://cafm:cafm@127.0.0.1:5432/cafm_test?schema=public" npx prisma migrate deploy
+```
+
+## Versions — check before writing, do not assume
+
+This project runs **Next 16.5** and **Prisma 7.10**, both of which changed APIs recently.
+
+- Next 16: `middleware.ts` is now **`proxy.ts`** with an exported `proxy` function, Node
+  runtime only. Turbopack is the default for `dev` and `build`. `params`, `searchParams`,
+  `cookies()` and `headers()` are **async**. Read
+  `node_modules/next/dist/docs/` — the installed version ships its own docs, and
+  `llms.txt` there is the index. Use it instead of recalling the API.
+- Prisma 7: generator is `prisma-client` with an explicit `output` (`generated/prisma`),
+  the datasource URL lives in `prisma.config.ts`, and the client needs a driver adapter
+  (`@prisma/adapter-pg`). `npx prisma init` drops version-matched skills into `.agents/`.
+- Tailwind 4: configuration is CSS-first in `src/app/globals.css` via `@theme`. There is no
+  `tailwind.config.js` and adding one is a regression.
+
+## Adding an aggregate
+
+1. Model it in `prisma/schema.prisma` with `orgId` and an index that leads with it.
+2. `npm run db:migrate`.
+3. Add it to the RLS migration pattern — copy the `tenant_isolation` policy block and the
+   grant. A table without a policy is readable across tenants by the runtime role.
+4. Add it to the "forgotten where" loop in `tests/integration/tenancy.test.ts`.
+5. Only then write the query, behind a named permission.

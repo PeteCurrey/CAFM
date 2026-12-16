@@ -1,0 +1,124 @@
+/**
+ * What each role may do. Authentication answers "who are you"; this answers "what may
+ * you do here", and the two are never conflated. Every request path resolves a
+ * Membership and checks a permission — never merely "is there a session".
+ */
+
+export const PERMISSIONS = [
+  'org.manage',
+  'billing.manage',
+  'user.manage',
+  'client.read',
+  'client.write',
+  'site.read',
+  'site.write',
+  'asset.read',
+  'asset.write',
+  'contract.read',
+  'contract.write',
+  'job.read',
+  'job.read.assigned',
+  'job.write',
+  'job.dispatch',
+  'visit.read.assigned',
+  'visit.complete',
+  'quote.read',
+  'quote.write',
+  'quote.approve',
+  'cost.read',
+  'invoice.read',
+  'invoice.write',
+  'invoice.approve',
+  'purchase.write',
+  'compliance.read',
+  'certificate.read',
+  'certificate.issue',
+  'report.financial',
+  'report.operational',
+  'ai.assist',
+  'ai.act',
+  'audit.read',
+] as const;
+
+export type Permission = (typeof PERMISSIONS)[number];
+
+export type Role =
+  | 'OWNER'
+  | 'ADMIN'
+  | 'OPERATIONS'
+  | 'FINANCE'
+  | 'ENGINEER'
+  | 'SUBCONTRACTOR'
+  | 'CLIENT'
+  | 'AUDITOR';
+
+const OPERATIONS: Permission[] = [
+  'client.read', 'site.read', 'site.write', 'asset.read', 'asset.write',
+  'contract.read', 'job.read', 'job.write', 'job.dispatch', 'quote.read', 'quote.write',
+  'compliance.read', 'certificate.read', 'report.operational', 'ai.assist', 'ai.act',
+];
+
+const FINANCE: Permission[] = [
+  'client.read', 'client.write', 'site.read', 'contract.read', 'contract.write',
+  'job.read', 'quote.read', 'quote.write', 'quote.approve', 'cost.read',
+  'invoice.read', 'invoice.write', 'invoice.approve', 'purchase.write',
+  'report.financial', 'report.operational', 'ai.assist',
+];
+
+const ADMIN: Permission[] = [
+  ...new Set<Permission>([
+    ...OPERATIONS, ...FINANCE,
+    'user.manage', 'asset.write', 'certificate.issue', 'audit.read', 'ai.act',
+  ]),
+];
+
+/**
+ * Engineers see their own work and nothing commercial. Note the absence of `cost.read`,
+ * `invoice.read` and `report.financial`: this is what stops an engineer — or an
+ * engineer's AI assistant — reading company revenue.
+ */
+const ENGINEER: Permission[] = [
+  'job.read.assigned', 'visit.read.assigned', 'visit.complete',
+  'site.read', 'asset.read', 'asset.write', 'certificate.issue', 'certificate.read',
+  'compliance.read', 'ai.assist',
+];
+
+const SUBCONTRACTOR: Permission[] = [
+  'job.read.assigned', 'visit.read.assigned', 'visit.complete', 'asset.read',
+];
+
+/** Client-side users: their own estate, their own compliance evidence, nothing of ours. */
+const CLIENT: Permission[] = [
+  'site.read', 'asset.read', 'job.read', 'compliance.read', 'certificate.read',
+  'quote.read', 'invoice.read',
+];
+
+const AUDITOR: Permission[] = [
+  'client.read', 'site.read', 'asset.read', 'contract.read', 'job.read',
+  'compliance.read', 'certificate.read', 'cost.read', 'invoice.read',
+  'report.financial', 'report.operational', 'audit.read',
+];
+
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  OWNER: PERMISSIONS,
+  ADMIN,
+  OPERATIONS,
+  FINANCE,
+  ENGINEER,
+  SUBCONTRACTOR,
+  CLIENT,
+  AUDITOR,
+};
+
+export function roleHas(role: Role, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+/** Role grants, plus any per-membership additions. */
+export function membershipHas(
+  membership: { role: Role; scopes?: readonly string[] },
+  permission: Permission,
+): boolean {
+  if (roleHas(membership.role, permission)) return true;
+  return membership.scopes?.includes(permission) ?? false;
+}

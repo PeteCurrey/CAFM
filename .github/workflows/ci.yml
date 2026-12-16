@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: cafm
+          POSTGRES_PASSWORD: cafm
+          POSTGRES_DB: cafm_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://cafm:cafm@127.0.0.1:5432/cafm_test?schema=public
+      TEST_DATABASE_URL: postgresql://cafm:cafm@127.0.0.1:5432/cafm_test?schema=public
+      # The runtime role is created by the row-level-security migration.
+      APP_DATABASE_URL: postgresql://cafm_app:cafm_app@127.0.0.1:5432/cafm_test?schema=public
+      SHADOW_DATABASE_URL: postgresql://cafm:cafm@127.0.0.1:5432/cafm_shadow?schema=public
+      TEST_APP_DATABASE_URL: postgresql://cafm_app:cafm_app@127.0.0.1:5432/cafm_test?schema=public
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Apply migrations
+        run: npx prisma migrate deploy
+
+      - name: Check the schema and migrations have not drifted apart
+        run: |
+          psql "$DATABASE_URL" -c 'DROP DATABASE IF EXISTS cafm_shadow' || true
+          psql "$DATABASE_URL" -c 'CREATE DATABASE cafm_shadow'
+          npx prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
+
+      - run: npm run typecheck
+
+      - run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - run: npm run build

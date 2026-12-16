@@ -1,0 +1,170 @@
+import 'server-only';
+import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { adminDb, withTenant, type TenantDb } from './db.js';
+import { membershipHas, type Permission, type Role } from './permissions.js';
+
+/**
+ * The authorisation boundary.
+ *
+ * Next's own guidance for new projects is a Data Access Layer: server-only, performs the
+ * authorisation check, returns minimal DTOs. This is that layer. Pages and route handlers
+ * never touch the database; they call `requireContext` and get a tenant-pinned client.
+ */
+
+export class AuthError extends Error {
+  constructor(
+    message: string,
+    readonly status: 401 | 403,
+  ) {
+    super(message);
+    this.name = 'AuthError';
+  }
+}
+
+export interface Session {
+  userId: string;
+  email: string;
+  /** The tenant the user is currently acting in. */
+  orgId: string;
+}
+
+export interface MembershipContext {
+  membershipId: string;
+  userId: string;
+  orgId: string;
+  role: Role;
+  scopes: string[];
+  /** Set for CLIENT memberships: visibility is confined to this client. */
+  clientId: string | null;
+  /** Set for SUBCONTRACTOR memberships. */
+  subcontractorId: string | null;
+}
+
+/**
+ * Reads the session.
+ *
+ * TODO(phase-1): replace with the chosen identity provider. The contract is all the rest
+ * of the application depends on, so swapping the implementation touches this function
+ * only. `CAFM_DEV_SESSION` is accepted in development only and is ignored in production.
+ */
+export const getSession = cache(async (): Promise<Session | null> => {
+  const jar = await cookies();
+
+  if (process.env.NODE_ENV !== 'production') {
+    const raw = jar.get('CAFM_DEV_SESSION')?.value;
+    if (raw) {
+      try {
+        const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+        if (parsed?.userId && parsed?.orgId && parsed?.email) return parsed as Session;
+      } catch {
+        return null;
+      }
+    }
+  }
+
+  return null;
+});
+
+/**
+ * Resolve the caller's membership in the tenant they are acting in.
+ *
+ * Read with the owner connection because a membership lookup is what establishes the
+ * tenant in the first place — it cannot itself be tenant-scoped. It is the one query in
+ * the application allowed to do that, and it is scoped to a single `(userId, orgId)` pair.
+ */
+export const getMembership = cache(async (): Promise<MembershipContext | null> => {
+  const session = await getSession();
+  if (!session) return null;
+
+  const membership = await adminDb.membership.findFirst({
+    where: {
+      userId: session.userId,
+      orgId: session.orgId,
+      isActive: true,
+      org: { archivedAt: null, status: { in: ['TRIAL', 'ACTIVE'] } },
+    },
+    select: {
+      id: true, userId: true, orgId: true, role: true, scopes: true,
+      clientId: true, subcontractorId: true,
+    },
+  });
+
+  if (!membership) return null;
+
+  return {
+    membershipId: membership.id,
+    userId: membership.userId,
+    orgId: membership.orgId,
+    role: membership.role as Role,
+    scopes: membership.scopes,
+    clientId: membership.clientId,
+    subcontractorId: membership.subcontractorId,
+  };
+});
+
+export interface RequestContext extends MembershipContext {
+  email: string;
+}
+
+/**
+ * The single entry point for request-serving code.
+ *
+ * Throws 401 when there is no session or no active membership, 403 when the membership
+ * does not carry `permission`. On success, runs `fn` with a tenant-pinned client.
+ *
+ *   const jobs = await requireContext('job.read', (db, ctx) =>
+ *     db.job.findMany({ where: { orgId: ctx.orgId, status: 'OPEN' } }),
+ *   );
+ *
+ * The `where orgId` is still written by hand — belt — and row-level security refuses the
+ * query if it is forgotten — braces.
+ */
+export async function requireContext<T>(
+  permission: Permission,
+  fn: (db: TenantDb, ctx: RequestContext) => Promise<T>,
+): Promise<T> {
+  const session = await getSession();
+  if (!session) throw new AuthError('Not signed in', 401);
+
+  const membership = await getMembership();
+  if (!membership) throw new AuthError('No active membership for this organisation', 401);
+
+  if (!membershipHas(membership, permission)) {
+    throw new AuthError(`Permission denied: ${permission}`, 403);
+  }
+
+  const ctx: RequestContext = { ...membership, email: session.email };
+  return withTenant(membership.orgId, (db) => fn(db, ctx));
+}
+
+/** Assert a permission without opening a transaction. For rendering decisions. */
+export async function can(permission: Permission): Promise<boolean> {
+  const membership = await getMembership();
+  return membership ? membershipHas(membership, permission) : false;
+}
+
+/**
+ * Narrowing for roles whose visibility is a subset of the tenant.
+ *
+ * A CLIENT membership may only see its own client's records; a SUBCONTRACTOR only work
+ * assigned to it; an ENGINEER only visits assigned to them. RLS pins the tenant but
+ * cannot express these, so every list query composes this into its `where`.
+ */
+export function visibilityFilter(ctx: MembershipContext) {
+  switch (ctx.role) {
+    case 'CLIENT':
+      return ctx.clientId
+        ? { clientId: ctx.clientId }
+        : // A CLIENT membership with no client attached sees nothing, rather than everything.
+          { clientId: '00000000-0000-0000-0000-000000000000' };
+    case 'SUBCONTRACTOR':
+      return ctx.subcontractorId
+        ? { visits: { some: { assignments: { some: { subcontractorId: ctx.subcontractorId } } } } }
+        : { id: '00000000-0000-0000-0000-000000000000' };
+    case 'ENGINEER':
+      return { visits: { some: { assignments: { some: { userId: ctx.userId } } } } };
+    default:
+      return {};
+  }
+}

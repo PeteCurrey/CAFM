@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/*
+ * Dark by default: engineers use this in vans and plant rooms, and the office uses it on
+ * a wall-mounted dispatch board. The light theme is the variant, not the other way round.
+ */
+@theme {
+  --color-surface: oklch(0.18 0.01 260);
+  --color-surface-raised: oklch(0.22 0.012 260);
+  --color-ink: oklch(0.96 0.005 260);
+  --color-ink-muted: oklch(0.72 0.01 260);
+  --color-accent: oklch(0.62 0.17 255);
+
+  /* Priority and SLA colours. Hue carries meaning, so they are defined once, here. */
+  --color-p1: oklch(0.62 0.21 25);
+  --color-p2: oklch(0.70 0.17 55);
+  --color-p3: oklch(0.72 0.14 230);
+  --color-p4: oklch(0.70 0.04 260);
+  --color-breached: oklch(0.58 0.22 20);
+  --color-at-risk: oklch(0.74 0.16 70);
+  --color-met: oklch(0.70 0.15 155);
+}
+
+html { color-scheme: dark; }
+
+body {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
