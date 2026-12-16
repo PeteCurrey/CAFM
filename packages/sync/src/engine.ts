@@ -10,7 +10,7 @@ import {
   type SyncStorage,
   type SyncTransport,
   type Upload,
-} from './types.js';
+} from './types';
 
 export interface BackoffPolicy {
   /** Milliseconds to wait before attempt number `attempts` (1-based). */

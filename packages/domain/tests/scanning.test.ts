@@ -17,7 +17,7 @@ import {
   type ScanSourceStatus,
   type ScanTransport,
   type TransportAvailability,
-} from '../src/scanning.js';
+} from '../src/scanning';
 
 /**
  * Every case here is something a real scanner does. The GS1 strings are the shapes that

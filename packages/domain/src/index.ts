@@ -5,9 +5,9 @@
  * by the Expo engineer app, which is why it cannot reach for a database or a request
  * context. Anything here can be tested exhaustively and cheaply, and it is.
  */
-export * from './money.js';
-export * from './coverage.js';
-export * from './ppm.js';
-export * from './costing.js';
-export * from './permissions.js';
-export * from './scanning.js';
+export * from './money';
+export * from './coverage';
+export * from './ppm';
+export * from './costing';
+export * from './permissions';
+export * from './scanning';

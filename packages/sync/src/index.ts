@@ -1,3 +1,3 @@
-export * from './types.js';
-export * from './engine.js';
-export * from './memory-storage.js';
+export * from './types';
+export * from './engine';
+export * from './memory-storage';

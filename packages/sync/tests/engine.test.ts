@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SyncEngine, exponentialBackoff } from '../src/engine.js';
-import { MemorySyncStorage } from '../src/memory-storage.js';
-import { FakeServer, clock, mutation, upload } from './support.js';
+import { SyncEngine, exponentialBackoff } from '../src/engine';
+import { MemorySyncStorage } from '../src/memory-storage';
+import { FakeServer, clock, mutation, upload } from './support';
 
 function engine(server: FakeServer, storage = new MemorySyncStorage(), time = clock()) {
   return {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SyncEngine } from '../src/engine.js';
-import { MemorySyncStorage } from '../src/memory-storage.js';
-import type { BlobKey, StoredEntry, SyncStorage } from '../src/types.js';
-import { FakeServer, clock, mutation, upload } from './support.js';
+import { SyncEngine } from '../src/engine';
+import { MemorySyncStorage } from '../src/memory-storage';
+import type { BlobKey, StoredEntry, SyncStorage } from '../src/types';
+import { FakeServer, clock, mutation, upload } from './support';
 
 /**
  * The Phase 2 exit criterion, from the blueprint:

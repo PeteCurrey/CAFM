@@ -1,4 +1,4 @@
-import type { Mutation, SendOutcome, SyncTransport, Upload } from '../src/types.js';
+import type { Mutation, SendOutcome, SyncTransport, Upload } from '../src/types';
 
 /** What the fake server received, in the order it received it. */
 export interface Received {

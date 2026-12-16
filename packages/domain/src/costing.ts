@@ -1,5 +1,5 @@
 import { Decimal } from 'decimal.js';
-import { labourAmount, margin, round2, sum, ZERO, type Margin, type Money } from './money.js';
+import { labourAmount, margin, round2, sum, ZERO, type Margin, type Money } from './money';
 
 /**
  * Job costing.

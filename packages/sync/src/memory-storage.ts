@@ -1,4 +1,4 @@
-import type { BlobKey, StoredEntry, SyncStorage } from './types.js';
+import type { BlobKey, StoredEntry, SyncStorage } from './types';
 
 /**
  * A queue held in a plain object.

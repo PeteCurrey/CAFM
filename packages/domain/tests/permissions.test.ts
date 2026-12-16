@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PERMISSIONS, ROLE_PERMISSIONS, membershipHas, roleHas, type Permission, type Role,
-} from '../src/permissions.js';
+} from '../src/permissions';
 
 describe('role permissions', () => {
   it('gives the owner everything', () => {
