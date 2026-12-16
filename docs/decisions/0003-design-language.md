@@ -44,6 +44,15 @@ The typeface is **self-hosted** (`apps/web/src/app/fonts/`, SIL OFL 1.1). The bu
 therefore needs no network, and no request leaves a user's browser for a third party when a
 page loads — which also keeps the application defensible under a client's own IT review.
 
+Every colour that carries text clears **WCAG AA**, 4.5:1, against both the canvas and a
+card, and every colour used as a fill clears 4.5:1 with white on top of it. This is not
+only decency: UK public-sector facilities work is tendered against WCAG 2.2 AA, and a
+palette chosen by eye does not pass — the first draft of this one failed on six tokens,
+including the accent used for every job reference on the board. `scripts/contrast.mjs`
+reads the tokens out of `globals.css` and checks them; CI runs it. `--color-ink-faint` is
+the single exception, held to 3:1, and is for placeholders and em-dashes only — never for
+anything a user has to read.
+
 ## Consequences
 
 - A dark theme is not ruled out, but it is a variant to be added deliberately, with the

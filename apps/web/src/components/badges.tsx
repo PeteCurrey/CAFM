@@ -78,7 +78,7 @@ export function SlaBadge({ state, label }: { state: SlaState; label?: string }) 
   if (state === 'BREACHED') {
     return (
       <span
-        className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs text-white"
+        className="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs text-white"
         style={{ background: colour }}
       >
         {text}
@@ -88,7 +88,7 @@ export function SlaBadge({ state, label }: { state: SlaState; label?: string }) 
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs"
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs"
       style={{ borderColor: 'var(--color-line)', color: colour }}
     >
       <span aria-hidden className="inline-block size-1.5 rounded-full" style={{ background: colour }} />

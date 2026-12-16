@@ -22,7 +22,8 @@
     "db:deploy": "npm run db:deploy --workspace @cafm/web",
     "db:reset": "npm run db:reset --workspace @cafm/web",
     "db:seed": "npm run db:seed --workspace @cafm/web",
-    "db:studio": "npm run db:studio --workspace @cafm/web"
+    "db:studio": "npm run db:studio --workspace @cafm/web",
+    "contrast": "node scripts/contrast.mjs"
   },
   "devDependencies": {
     "eslint": "^9.27.0",

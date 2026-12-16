@@ -59,6 +59,9 @@ jobs:
 
       - run: npm run lint
 
+      - name: Check the palette still meets WCAG AA
+        run: node scripts/contrast.mjs
+
       - name: Test
         run: npm test
 

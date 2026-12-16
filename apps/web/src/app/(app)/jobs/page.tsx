@@ -109,12 +109,12 @@ export default async function JobsPage({
             <tbody className="divide-y divide-[var(--color-line)]">
               {rows.map((job) => (
                 <tr key={job.id} className="group transition-colors hover:bg-[var(--color-hover)]">
-                  <td className="px-4 py-3 align-top">
+                  <td className="px-4 py-3 align-top whitespace-nowrap">
                     <div className="flex items-center gap-2">
                       <PriorityBadge priority={job.priority} />
                       <Link
                         href={`/jobs/${job.id}`}
-                        className="data text-xs text-[var(--color-accent)] group-hover:underline"
+                        className="data whitespace-nowrap text-xs text-[var(--color-accent)] group-hover:underline"
                       >
                         {job.reference}
                       </Link>

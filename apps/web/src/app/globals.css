@@ -16,22 +16,33 @@
   --color-hover: oklch(0.935 0.003 60);
   --color-line: oklch(0.885 0.003 60);
 
-  /* Ink. Three steps: body, labels, and the faint stuff that is almost decoration. */
+  /*
+   * Ink and semantic colour.
+   *
+   * Every lightness here is chosen so the colour clears WCAG AA — 4.5:1 — as text on the
+   * canvas AND, where it is used as a fill, with white on top of it. That is a contract
+   * sale requirement as much as a decency one: UK public-sector FM work is tendered
+   * against WCAG 2.2 AA, and a palette picked by eye fails it. `scripts/contrast.mjs`
+   * checks the numbers; run it after changing any value below.
+   *
+   * `--color-ink-faint` is the exception at 3:1. It is for placeholders, em-dashes and
+   * other marks that carry no information on their own. Nothing a user must read.
+   */
   --color-ink: oklch(0.22 0.005 60);
-  --color-ink-muted: oklch(0.56 0.006 60);
-  --color-ink-faint: oklch(0.70 0.005 60);
+  --color-ink-muted: oklch(0.53 0.006 60);
+  --color-ink-faint: oklch(0.63 0.005 60);
 
-  --color-accent: oklch(0.62 0.19 42);
+  --color-accent: oklch(0.55 0.19 42);
   --color-accent-soft: oklch(0.95 0.03 42);
 
   /* Priority and SLA. Hue carries the meaning; all tuned for a light background. */
   --color-p1: oklch(0.55 0.21 27);
-  --color-p2: oklch(0.65 0.17 55);
-  --color-p3: oklch(0.58 0.12 240);
-  --color-p4: oklch(0.70 0.01 60);
-  --color-breached: oklch(0.54 0.21 27);
-  --color-at-risk: oklch(0.64 0.16 62);
-  --color-met: oklch(0.56 0.13 155);
+  --color-p2: oklch(0.54 0.17 55);
+  --color-p3: oklch(0.52 0.12 240);
+  --color-p4: oklch(0.53 0.01 60);
+  --color-breached: oklch(0.55 0.21 27);
+  --color-at-risk: oklch(0.54 0.16 62);
+  --color-met: oklch(0.52 0.13 155);
 
   --font-sans: var(--font-work-sans), ui-sans-serif, system-ui, sans-serif;
 
