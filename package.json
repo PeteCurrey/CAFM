@@ -23,7 +23,8 @@
     "db:reset": "npm run db:reset --workspace @cafm/web",
     "db:seed": "npm run db:seed --workspace @cafm/web",
     "db:studio": "npm run db:studio --workspace @cafm/web",
-    "contrast": "node scripts/contrast.mjs"
+    "contrast": "node scripts/contrast.mjs",
+    "theme": "node scripts/native-theme.mjs"
   },
   "devDependencies": {
     "eslint": "^9.27.0",

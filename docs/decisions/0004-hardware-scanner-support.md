@@ -108,6 +108,13 @@ working in a demo and scanning working on a label printed in 2011.
   a client's labelling genuinely varies, record both.
 - The DataWedge plugin cannot be verified in CI or in this container. It needs a real
   TC-series device, so it is declared and deferred rather than written blind.
+- The app-side half of that scaffold is `apps/engineer/src/scanning/capability.ts`: it
+  answers only the platform questions and leaves the preference order to the domain
+  package, which is why the ordering can be tested exhaustively without a handset. Every
+  transport but typed entry reports `NOT_IMPLEMENTED` in this build, which is the honest
+  answer — `PERMISSION_PENDING` would make `shouldRequestPermission` prompt an engineer
+  for a camera that no screen can open. Flipping `HARDWARE_IMAGER` to `AVAILABLE` there,
+  once a device proves the broadcast receiver, is the whole app-side change.
 - `packages/domain` must not use `URL`. React Native's implementation is incomplete —
   `searchParams` in particular — so URL parsing in the decoder is done by hand. This
   package's `tsconfig` deliberately carries no DOM lib, which is what caught it; check with

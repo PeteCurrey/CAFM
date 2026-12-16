@@ -85,11 +85,19 @@ packages/domain/tests/            pure-function tests; exhaustive by design
 packages/sync/src/engine.ts       the offline outbox: ordered streams, backoff, parking
 packages/sync/src/types.ts        the storage and transport seams the app implements
 packages/sync/tests/offline-job.test.ts  the Phase 2 exit criterion, as a test
+apps/engineer/app/              the handset screens (expo-router)
+apps/engineer/src/sync/         the SQLite queue, the HTTP transport and the file sender
+apps/engineer/src/scanning/     which transports this build actually has
+apps/engineer/src/theme.ts      generated from the web tokens — edit globals.css, not this
 ```
 
-Relative imports inside `apps/web` carry **no file extension** — `from './db'`, not
-`'./db.js'`. Turbopack does not rewrite `.js` to `.ts`, so an extension that typechecks
-will still fail the build.
+Relative imports carry **no file extension**, everywhere — `from './db'`, not `'./db.js'`.
+Neither Turbopack nor Metro rewrites `.js` to `.ts`, so an extension that typechecks will
+still fail a build: the web one in `apps/web`, the handset one in `packages/domain` and
+`packages/sync`, which Metro bundles from source. Every tsconfig here sets
+`moduleResolution: "bundler"`, which is the declaration that something always bundles
+these files and nothing runs them as plain Node ESM — so the extension buys nothing and
+costs a bundler.
 
 `packages/domain` is pure: no Prisma, no `fetch`, no clock reads except through an argument.
 That is what makes it cheap to test exhaustively, and it is where the rules that must not
@@ -107,10 +115,23 @@ makes every sync test deterministic without fake timers, and it is worth protect
 `MemorySyncStorage` is a reference implementation — the engineer app uses `expo-sqlite`,
 because the memory adapter is not durable and durability is the whole promise.
 
+`apps/engineer` is bundled, not run, in CI and in a sandbox: verify it with
+
+```bash
+cd apps/engineer && EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 CI=1 npx expo export --platform ios
+```
+
+`EXPO_OFFLINE=1` is not optional where `api.expo.dev` is unreachable, and `--platform web`
+will ask for `react-native-web`, which is not a target. `npx expo install` needs the same
+network, so pin versions by reading `node_modules/expo/bundledNativeModules.json` — the
+same data it would have fetched — rather than guessing them. A successful export is the
+only check that catches a module Metro cannot resolve; `npm run typecheck` will not.
+
 ## Commands
 
 ```bash
 npm run dev          # next dev (Turbopack by default in 16)
+npm run theme        # regenerate apps/engineer/src/theme.ts from globals.css
 npm run typecheck    # tsc --noEmit
 npm test             # vitest; needs Postgres for tests/integration
 npm run db:migrate   # prisma migrate dev

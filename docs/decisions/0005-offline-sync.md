@@ -80,7 +80,15 @@ each mutation exactly once while receiving some of them twice.
   `EvidenceStore` is the three-method seam it slots into. The upload endpoint's size cap
   is advisory — `formData()` buffers first — so a body limit at the edge is required.
 - `MemorySyncStorage` is a reference implementation and **not durable**. The engineer app
-  must use SQLite via `expo-sqlite`; shipping the memory adapter would lose work.
+  must use SQLite via `expo-sqlite`; shipping the memory adapter would lose work. It now
+  does: `SqliteSyncStorage` takes a two-method `SqlDriver`, which `apps/engineer` satisfies
+  with `expo-sqlite` and the tests satisfy with `node:sqlite`. The same rows, the same
+  assertions, no device. `nextSequence` reads a durable counter rather than
+  `max(sequence) + 1`, which would hand out a number again once a stream drained — and
+  ordering is the one thing the queue sells.
+- The engine owns no timer: the host calls `flush()`. On the handset that host is the
+  Today screen and its pull-to-refresh, which calls `resume()` first, because a reconnect
+  is new information and anything waiting out a backoff is due again.
 - Backoff survives a restart, so the host must call `resume()` on a connectivity change or
   an engineer who walks out of a basement waits out a delay for nothing.
 
