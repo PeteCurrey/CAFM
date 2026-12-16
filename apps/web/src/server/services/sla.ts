@@ -1,7 +1,7 @@
 import { dueAt, elapsedCoverageMinutes, slaState, type ClockStop, type SlaState } from '@cafm/domain/coverage';
-import type { JobPriority } from '../../../generated/prisma/enums.js';
-import type { TenantDb } from '../db.js';
-import { loadCoverageCalendar } from './calendar.js';
+import type { JobPriority } from '../../../generated/prisma/enums';
+import type { TenantDb } from '../db';
+import { loadCoverageCalendar } from './calendar';
 
 /**
  * SLA targets and attainment.

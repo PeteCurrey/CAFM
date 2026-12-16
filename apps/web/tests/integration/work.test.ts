@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { adminDb, withTenant, type TenantDb } from '../../src/server/db.js';
-import type { RequestContext } from '../../src/server/auth.js';
-import { acknowledgeJob, cancelJob, createJob, endClockStop, startClockStop } from '../../src/server/services/jobs.js';
-import { assignToVisit, completeVisit, scheduleVisit, transitionVisit } from '../../src/server/services/visits.js';
-import { slaReport, summariseAttainment } from '../../src/server/services/sla.js';
+import { adminDb, withTenant, type TenantDb } from '../../src/server/db';
+import type { RequestContext } from '../../src/server/auth';
+import { acknowledgeJob, cancelJob, createJob, endClockStop, startClockStop } from '../../src/server/services/jobs';
+import { assignToVisit, completeVisit, scheduleVisit, transitionVisit } from '../../src/server/services/visits';
+import { slaReport, summariseAttainment } from '../../src/server/services/sla';
 
 /**
  * Phase 1 exit criterion, as an executable test:

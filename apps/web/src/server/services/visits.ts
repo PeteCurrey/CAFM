@@ -1,9 +1,9 @@
-import type { VisitOutcome, VisitStatus } from '../../../generated/prisma/enums.js';
-import type { TenantDb } from '../db.js';
-import type { RequestContext } from '../auth.js';
-import { recordAudit } from '../audit.js';
-import { DomainError } from './jobs.js';
-import { recomputeSlaTargets } from './sla.js';
+import type { VisitOutcome, VisitStatus } from '../../../generated/prisma/enums';
+import type { TenantDb } from '../db';
+import type { RequestContext } from '../auth';
+import { recordAudit } from '../audit';
+import { DomainError } from './jobs';
+import { recomputeSlaTargets } from './sla';
 
 /**
  * Visits: the operational unit of work.

@@ -1,4 +1,4 @@
-import type { TenantDb } from './db.js';
+import type { TenantDb } from './db';
 
 export type SequenceKind = 'JOB' | 'QUOTE' | 'INVOICE' | 'PO' | 'CERT' | 'REQUEST';
 

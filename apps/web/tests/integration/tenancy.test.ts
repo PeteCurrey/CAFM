@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminDb, withTenant } from '../../src/server/db.js';
-import { nextReference } from '../../src/server/references.js';
+import { adminDb, withTenant } from '../../src/server/db';
+import { nextReference } from '../../src/server/references';
 
 /**
  * Tenant isolation, proved against a real Postgres rather than asserted.

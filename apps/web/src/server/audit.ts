@@ -1,6 +1,6 @@
-import type { Prisma } from '../../generated/prisma/client.js';
-import type { TenantDb } from './db.js';
-import type { RequestContext } from './auth.js';
+import type { Prisma } from '../../generated/prisma/client';
+import type { TenantDb } from './db';
+import type { RequestContext } from './auth';
 
 /**
  * The audit trail.

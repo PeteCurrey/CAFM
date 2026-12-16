@@ -1,9 +1,9 @@
-import type { ClockStopReason, JobPriority, JobType } from '../../../generated/prisma/enums.js';
-import type { TenantDb } from '../db.js';
-import type { RequestContext } from '../auth.js';
-import { nextReference } from '../references.js';
-import { recordAudit } from '../audit.js';
-import { recomputeSlaTargets, type SlaTargets } from './sla.js';
+import type { ClockStopReason, JobPriority, JobType } from '../../../generated/prisma/enums';
+import type { TenantDb } from '../db';
+import type { RequestContext } from '../auth';
+import { nextReference } from '../references';
+import { recordAudit } from '../audit';
+import { recomputeSlaTargets, type SlaTargets } from './sla';
 
 /**
  * Jobs: the commercial unit of work.

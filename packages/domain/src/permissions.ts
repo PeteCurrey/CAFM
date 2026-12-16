@@ -122,3 +122,21 @@ export function membershipHas(
   if (roleHas(membership.role, permission)) return true;
   return membership.scopes?.includes(permission) ?? false;
 }
+
+/** True if the membership holds any of `permissions`. */
+export function membershipHasAny(
+  membership: { role: Role; scopes?: readonly string[] },
+  permissions: readonly Permission[],
+): boolean {
+  return permissions.some((p) => membershipHas(membership, p));
+}
+
+/**
+ * Permission sets for capabilities that more than one permission can satisfy.
+ *
+ * `job.read` and `job.read.assigned` are deliberately distinct — one is the whole tenant,
+ * the other is your own work — but "may this person open the jobs screen at all" is a
+ * single question, and asking it in one place stops it being asked two different ways.
+ */
+export const JOB_READ_ANY: readonly Permission[] = ['job.read', 'job.read.assigned'];
+export const VISIT_READ_ANY: readonly Permission[] = ['job.read', 'visit.read.assigned'];

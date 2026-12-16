@@ -1,5 +1,5 @@
 import { ALWAYS_OPEN, type CoverageCalendar } from '@cafm/domain/coverage';
-import type { TenantDb } from '../db.js';
+import type { TenantDb } from '../db';
 
 /**
  * Loads the coverage calendar a job's SLA is measured against.

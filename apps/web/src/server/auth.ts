@@ -1,8 +1,13 @@
 import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
-import { adminDb, withTenant, type TenantDb } from './db.js';
-import { membershipHas, type Permission, type Role } from '@cafm/domain/permissions';
+import { adminDb, withTenant, type TenantDb } from './db';
+import {
+  membershipHas,
+  membershipHasAny,
+  type Permission,
+  type Role,
+} from '@cafm/domain/permissions';
 
 /**
  * The authorisation boundary.
@@ -138,10 +143,41 @@ export async function requireContext<T>(
   return withTenant(membership.orgId, (db) => fn(db, ctx));
 }
 
+/**
+ * As `requireContext`, but satisfied by any one of `permissions`.
+ *
+ * For capabilities two permissions can express — `job.read` for the whole tenant and
+ * `job.read.assigned` for your own work both open the jobs screen; what they then see is
+ * narrowed by `visibilityFilter`, not by the gate.
+ */
+export async function requireContextAny<T>(
+  permissions: readonly Permission[],
+  fn: (db: TenantDb, ctx: RequestContext) => Promise<T>,
+): Promise<T> {
+  const session = await getSession();
+  if (!session) throw new AuthError('Not signed in', 401);
+
+  const membership = await getMembership();
+  if (!membership) throw new AuthError('No active membership for this organisation', 401);
+
+  if (!membershipHasAny(membership, permissions)) {
+    throw new AuthError(`Permission denied: one of ${permissions.join(', ')}`, 403);
+  }
+
+  const ctx: RequestContext = { ...membership, email: session.email };
+  return withTenant(membership.orgId, (db) => fn(db, ctx));
+}
+
 /** Assert a permission without opening a transaction. For rendering decisions. */
 export async function can(permission: Permission): Promise<boolean> {
   const membership = await getMembership();
   return membership ? membershipHas(membership, permission) : false;
+}
+
+/** As `can`, satisfied by any one of `permissions`. */
+export async function canAny(permissions: readonly Permission[]): Promise<boolean> {
+  const membership = await getMembership();
+  return membership ? membershipHasAny(membership, permissions) : false;
 }
 
 /**

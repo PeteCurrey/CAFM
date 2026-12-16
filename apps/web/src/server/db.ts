@@ -1,5 +1,5 @@
 import 'server-only';
-import { PrismaClient } from '../../generated/prisma/client.js';
+import { PrismaClient } from '../../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 /**
@@ -13,29 +13,58 @@ import { PrismaPg } from '@prisma/adapter-pg';
  *    through it.
  */
 
-function makeClient(url: string | undefined, label: string) {
-  if (!url) throw new Error(`${label} is not set`);
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
-}
-
 const globalForDb = globalThis as unknown as {
   __cafmAdminDb?: PrismaClient;
   __cafmAppDb?: PrismaClient;
 };
 
+function makeClient(url: string | undefined, label: string) {
+  if (!url) throw new Error(`${label} is not set`);
+  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+}
+
+/**
+ * Connect on first use, not on import.
+ *
+ * `next build` imports every server module to collect route configuration, so a client
+ * constructed at module scope would make the build require database credentials. It must
+ * not: configuration belongs to the running process, not to the artefact. The proxy keeps
+ * `adminDb.job.findMany(...)` reading as an ordinary client at every call site.
+ *
+ * The instance is cached on `globalThis`, which in development also stops hot reload
+ * opening a new pool on every edit.
+ */
+function lazyClient(key: '__cafmAdminDb' | '__cafmAppDb', url: () => string | undefined, label: string) {
+  const resolve = (): PrismaClient => {
+    const existing = globalForDb[key];
+    if (existing) return existing;
+    const client = makeClient(url(), label);
+    globalForDb[key] = client;
+    return client;
+  };
+
+  return new Proxy({} as PrismaClient, {
+    get(_target, property, receiver) {
+      const value = Reflect.get(resolve() as object, property, receiver) as unknown;
+      return typeof value === 'function' ? value.bind(resolve()) : value;
+    },
+    has: (_target, property) => property in (resolve() as object),
+  });
+}
+
 /** Owner role. Bypasses RLS. Migrations, seeding and platform administration only. */
-export const adminDb: PrismaClient =
-  globalForDb.__cafmAdminDb ?? makeClient(process.env.DATABASE_URL, 'DATABASE_URL');
+export const adminDb: PrismaClient = lazyClient(
+  '__cafmAdminDb',
+  () => process.env.DATABASE_URL,
+  'DATABASE_URL',
+);
 
 /** Runtime role. Subject to RLS. Never query this directly — use `withTenant`. */
-const appDb: PrismaClient =
-  globalForDb.__cafmAppDb ??
-  makeClient(process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL, 'APP_DATABASE_URL');
-
-if (process.env.NODE_ENV !== 'production') {
-  globalForDb.__cafmAdminDb = adminDb;
-  globalForDb.__cafmAppDb = appDb;
-}
+const appDb: PrismaClient = lazyClient(
+  '__cafmAppDb',
+  () => process.env.APP_DATABASE_URL ?? process.env.DATABASE_URL,
+  'APP_DATABASE_URL',
+);
 
 /** A Prisma client bound to one tenant for the life of a transaction. */
 export type TenantDb = Omit<

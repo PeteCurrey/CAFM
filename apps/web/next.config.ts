@@ -1,4 +1,10 @@
+import { config } from 'dotenv';
 import type { NextConfig } from 'next';
+
+// One .env at the repo root. Next only looks in the app directory, and this is a
+// workspace, so load it here — before the server starts, and without overriding anything
+// the hosting platform has already set.
+config({ path: new URL('../../.env', import.meta.url).pathname });
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -8,6 +14,9 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   // `generated/` holds the Prisma client; it must not be traced into the client bundle.
   serverExternalPackages: ['@prisma/adapter-pg', 'pg'],
+  // Next writes an AGENTS.md on every dev run. CLAUDE.md is this repo's source of truth
+  // for how to work in it, and a regenerated file next to it is churn, not guidance.
+  agentRules: false,
 };
 
 export default nextConfig;

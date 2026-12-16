@@ -37,6 +37,18 @@ These are the rules that are expensive to retrofit. Break one and the review sto
 10. **Archive, don't delete,** anything a client or auditor could later ask for: set
     `archivedAt`.
 
+## Design
+
+The office application is light, quiet and set in Work Sans at 200/300 only. The rules and
+the reasoning are in `docs/decisions/0003-design-language.md`; the tokens are in
+`apps/web/src/app/globals.css` and nothing may invent a colour outside them.
+
+In practice: white cards on a near-white canvas, separated by 1px hairlines and never by a
+shadow; `--radius-card` on cards, fully rounded controls; one orange accent, for the
+primary action, the current section and links, and nothing else. There is no bold — a
+`font-semibold` will render at 400, which is the point. Use the `.label` class for the
+small tracked label above a value, and `.data` for references, counts and timestamps.
+
 ## Layout
 
 ```
@@ -47,6 +59,9 @@ apps/web/src/server/auth.ts     the authorisation boundary — the only way in
 apps/web/src/server/audit.ts    append-only audit events
 apps/web/src/server/references.ts  reference numbers, from a counter not count(*)
 apps/web/src/server/services/   jobs, visits, SLA targets and reporting
+apps/web/src/server/queries/    read models for the office; DTOs, never Prisma rows
+apps/web/src/app/(app)/         the office screens, server-rendered
+apps/web/src/components/        the shared visual vocabulary
 apps/web/tests/integration/     tenant isolation and the work model, against real Postgres
 packages/domain/src/money.ts      Decimal money, VAT, margin
 packages/domain/src/coverage.ts   coverage calendars, SLA clock, clock-stops
@@ -55,6 +70,10 @@ packages/domain/src/costing.ts    cost lines and job margin
 packages/domain/src/permissions.ts  roles → permissions
 packages/domain/tests/            pure-function tests; exhaustive by design
 ```
+
+Relative imports inside `apps/web` carry **no file extension** — `from './db'`, not
+`'./db.js'`. Turbopack does not rewrite `.js` to `.ts`, so an extension that typechecks
+will still fail the build.
 
 `packages/domain` is pure: no Prisma, no `fetch`, no clock reads except through an argument.
 That is what makes it cheap to test exhaustively, and it is where the rules that must not

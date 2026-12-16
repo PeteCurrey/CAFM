@@ -1,6 +1,9 @@
-import 'dotenv/config';
-import { PrismaClient } from '../generated/prisma/client.js';
+import { config } from 'dotenv';
+import { PrismaClient } from '../generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { dueAt, type CoverageCalendar } from '@cafm/domain/coverage';
+import type { JobPriority, JobStatus, JobType, VisitOutcome, VisitStatus } from '../generated/prisma/enums';
+import { recomputeSlaTargets } from '../src/server/services/sla';
 
 /**
  * Development seed: EntireFM as the first tenant, plus a second tenant so that tenant
@@ -15,12 +18,119 @@ import { PrismaPg } from '@prisma/adapter-pg';
  * transcribed by hand.
  */
 
+// One .env at the repo root, whatever directory a command is run from.
+config({ path: new URL('../../../.env', import.meta.url).pathname });
+
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 
 const ENTIREFM = '11111111-1111-1111-1111-111111111111';
 const DEMO = '33333333-3333-3333-3333-333333333333';
+
+// ── Time ───────────────────────────────────────────────────────────────────
+// Everything below is placed relative to the day the seed is run, in London time, so the
+// board always has a "today" and the SLA states (breached, at risk, on time) hold whenever
+// the seed is run. Date-only values and instants are built by separate helpers on purpose.
+
+const NOW = new Date();
+const LONDON = 'Europe/London';
+
+/** The London calendar date `dayOffset` days from today, as yyyy-mm-dd. */
+function londonDate(dayOffset = 0): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: LONDON }).format(NOW);
+  const day = new Date(`${today}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + dayOffset);
+  return day.toISOString().slice(0, 10);
+}
+
+/** A value for a `@db.Date` column: a date, not an instant. */
+const dateOnly = (dayOffset: number) => new Date(`${londonDate(dayOffset)}T00:00:00Z`);
+
+/** An instant: wall-clock `hour:minute` on a London day. */
+function londonAt(dayOffset: number, hour: number, minute = 0): Date {
+  const wall = new Date(`${londonDate(dayOffset)}T00:00:00Z`);
+  wall.setUTCHours(hour, minute);
+
+  // What London's clock reads at that instant; the difference is the UTC offset (0 or +1h).
+  const shown = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: LONDON, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    }).formatToParts(wall).map((part) => [part.type, part.value]),
+  );
+  const shownAsUtc = Date.UTC(
+    Number(shown['year']), Number(shown['month']) - 1, Number(shown['day']),
+    Number(shown['hour']), Number(shown['minute']),
+  );
+
+  return new Date(wall.getTime() - (shownAsUtc - wall.getTime()));
+}
+
+const plusMinutes = (from: Date, minutes: number) => new Date(from.getTime() + minutes * 60_000);
+
+// England & Wales bank holidays 2026 and 2027.
+const HOLIDAYS = [
+  '2026-01-01', '2026-04-03', '2026-04-06', '2026-05-04', '2026-05-25', '2026-08-31',
+  '2026-12-25', '2026-12-28',
+  '2027-01-01', '2027-03-26', '2027-03-29', '2027-05-03',
+  '2027-05-31', '2027-08-30', '2027-12-27', '2027-12-28',
+];
+
+const BUSINESS_HOURS: CoverageCalendar = {
+  timezone: LONDON,
+  isAlwaysOpen: false,
+  holidays: HOLIDAYS,
+  windows: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, startMinute: 8 * 60, endMinute: 17 * 60 })),
+};
+
+/**
+ * An SLA start time that leaves `minRemaining`–`maxRemaining` minutes before the fix
+ * deadline falls due, found by walking back from now with the real coverage arithmetic.
+ * `slaState` reports AT_RISK once less than a fifth of the target remains, so the window
+ * is chosen inside that. Needs the run to be inside, or just before, cover hours; outside
+ * them no such start exists and the job is left comfortably on time instead.
+ */
+function startWithFixRemaining(fixMinutes: number, minRemaining: number, maxRemaining: number): Date {
+  for (let back = 0; back <= 7 * 24 * 60; back += 5) {
+    const start = plusMinutes(NOW, -back);
+    const due = dueAt(BUSINESS_HOURS, start, fixMinutes);
+    const remaining = due ? (due.getTime() - NOW.getTime()) / 60_000 : -1;
+    if (remaining >= minRemaining && remaining <= maxRemaining) return start;
+  }
+
+  console.warn('No at-risk SLA start found for the current time of day; seeding the job on time.');
+  return londonAt(-1, 13, 0);
+}
+
+interface VisitSpec {
+  status: VisitStatus;
+  plannedStartAt: Date;
+  plannedEndAt: Date;
+  travelStartedAt?: Date;
+  arrivedAt?: Date;
+  departedAt?: Date;
+  outcome?: VisitOutcome;
+  outcomeNotes?: string;
+  recommendation?: string;
+  /** Left out, the visit exists with nobody assigned: it joins the dispatch queue. */
+  assignee?: { userId: string; trade: string } | { subcontractorId: string; trade: string };
+}
+
+interface JobSpec {
+  siteId: string;
+  assetId?: string;
+  ppmScheduleId?: string;
+  title: string;
+  description: string;
+  type?: JobType;
+  priority: JobPriority;
+  status: JobStatus;
+  slaStartAt: Date;
+  respondedAt?: Date;
+  visits?: VisitSpec[];
+  clockStop?: { reason: 'AWAITING_PARTS'; note: string; startedAt: Date };
+}
 
 async function main() {
   console.log('Seeding…');
@@ -51,6 +161,7 @@ async function main() {
       { email: 'accounts@entirefm.co.uk', name: 'Accounts', role: 'FINANCE' as const },
       { email: 'dave@entirefm.co.uk', name: 'Dave Mills', role: 'ENGINEER' as const },
       { email: 'sam@entirefm.co.uk', name: 'Sam Okafor', role: 'ENGINEER' as const },
+      { email: 'callum@entirefm.co.uk', name: 'Callum Hughes', role: 'ENGINEER' as const },
     ].map(async ({ email, name, role }) => {
       const user = await prisma.user.create({ data: { email, name, verifiedAt: new Date() } });
       await prisma.membership.create({
@@ -62,6 +173,7 @@ async function main() {
 
   const dave = people.find((p) => p.email === 'dave@entirefm.co.uk')!;
   const sam = people.find((p) => p.email === 'sam@entirefm.co.uk')!;
+  const callum = people.find((p) => p.email === 'callum@entirefm.co.uk')!;
 
   // ── Skills and competency ──────────────────────────────────────────────────
   const skills = await Promise.all(
@@ -109,14 +221,10 @@ async function main() {
       orgId: entirefm.id,
       name: 'Business hours (Mon–Fri 08:00–17:00)',
       timezone: 'Europe/London',
-      // England & Wales bank holidays 2027.
-      holidays: [
-        '2027-01-01', '2027-03-26', '2027-03-29', '2027-05-03',
-        '2027-05-31', '2027-08-30', '2027-12-27', '2027-12-28',
-      ],
+      holidays: HOLIDAYS,
       windows: {
-        create: [1, 2, 3, 4, 5].map((dayOfWeek) => ({
-          dayOfWeek, startMinute: 8 * 60, endMinute: 17 * 60,
+        create: BUSINESS_HOURS.windows.map(({ dayOfWeek, startMinute, endMinute }) => ({
+          dayOfWeek, startMinute, endMinute,
         })),
       },
     },
@@ -130,8 +238,8 @@ async function main() {
   const rateCard = await prisma.rateCard.create({
     data: {
       orgId: entirefm.id,
-      name: 'Standard 2027',
-      effectiveFrom: new Date('2027-01-01'),
+      name: 'Standard 2026',
+      effectiveFrom: new Date('2026-01-01'),
       lines: {
         create: [
           { orgId: entirefm.id, trade: 'electrician', band: 'STANDARD', costPerHour: '28.00', sellPerHour: '68.00', minimumMinutes: 60 },
@@ -179,12 +287,12 @@ async function main() {
     data: {
       orgId: entirefm.id,
       clientId: client.id,
-      reference: 'EFM-C-2027-001',
+      reference: 'EFM-C-2026-001',
       name: 'Northgate Retail — hard FM, 3 sites',
       status: 'ACTIVE',
-      startsOn: new Date('2027-01-01'),
-      endsOn: new Date('2029-12-31'),
-      renewalNoticeOn: new Date('2029-09-30'),
+      startsOn: new Date('2026-01-01'),
+      endsOn: new Date('2028-12-31'),
+      renewalNoticeOn: new Date('2028-09-30'),
       billingModel: 'FIXED_PPM',
       annualValue: '184500.00',
       periodicCharge: '15375.00',
@@ -205,7 +313,26 @@ async function main() {
     },
   });
 
-  const leeds = sites[0]!;
+  const [leeds, manchester, sheffield] = sites as [(typeof sites)[number], (typeof sites)[number], (typeof sites)[number]];
+
+  // The lift specialist that EFM sub-lets to. Insurance is in date, which is what lets
+  // the assignment guard pass.
+  const brightwell = await prisma.subcontractor.create({
+    data: {
+      orgId: entirefm.id, name: 'Brightwell Lift Services Ltd', email: 'office@brightwell-lifts.example',
+      trades: ['lift-engineer'], insuranceExpiresOn: new Date('2027-09-30'), isApproved: true,
+    },
+  });
+
+  const brightwellUser = await prisma.user.create({
+    data: { email: 'ian@brightwell-lifts.example', name: 'Ian Brightwell', verifiedAt: new Date() },
+  });
+  await prisma.membership.create({
+    data: {
+      orgId: entirefm.id, userId: brightwellUser.id, role: 'SUBCONTRACTOR',
+      subcontractorId: brightwell.id, joinedAt: new Date(),
+    },
+  });
 
   const assets = await Promise.all(
     [
@@ -316,66 +443,120 @@ async function main() {
   const regimeByCategory = Object.fromEntries(regimes.map((r) => [r.categoryCode, r]));
 
   // ── PPM schedules, one per statutory asset ────────────────────────────────
+  // Tolerance follows the frequency: a week on a monthly task, a fortnight on a quarterly
+  // one. The LOLER examination carries none, matching its regime. The due dates are placed
+  // so the site screen shows one of each state: overdue, due today, in tolerance, not yet due.
+  const ppmPlan: Record<string, { dueOffsetDays: number }> = {
+    'fire-alarm-system': { dueOffsetDays: -31 },
+    'emergency-lighting': { dueOffsetDays: 0 },
+    'hot-water-system': { dueOffsetDays: -4 },
+    'passenger-lift': { dueOffsetDays: 35 },
+    'air-handling-unit': { dueOffsetDays: 47 },
+  };
+  const toleranceByFrequency = { MONTHLY: 7, QUARTERLY: 14, SIX_MONTHLY: 0, ANNUAL: 30 } as const;
+  const periodDays = { MONTHLY: 30, QUARTERLY: 91, SIX_MONTHLY: 182, ANNUAL: 365 } as const;
+
+  const ppmScheduleByCategory: Record<string, { id: string }> = {};
+
   for (const asset of assets) {
     const regime = regimeByCategory[asset.categoryCode];
-    if (!regime) continue;
+    const plan = ppmPlan[asset.categoryCode];
+    if (!regime || !plan) continue;
 
     const frequency = asset.categoryCode === 'passenger-lift' ? 'SIX_MONTHLY'
       : asset.categoryCode === 'emergency-lighting' || asset.categoryCode === 'hot-water-system' ? 'MONTHLY'
       : 'QUARTERLY';
 
-    await prisma.ppmSchedule.create({
+    ppmScheduleByCategory[asset.categoryCode] = await prisma.ppmSchedule.create({
       data: {
         orgId: entirefm.id, contractId: contract.id, siteId: leeds.id, assetId: asset.id,
-        regimeId: regime.id, frequency, startsOn: new Date('2027-01-15'),
-        nextDueOn: new Date('2027-01-15'), leadTimeDays: 14, isActive: true,
+        regimeId: regime.id, frequency, startsOn: new Date('2026-01-15'),
+        lastCompletedOn: dateOnly(plan.dueOffsetDays - periodDays[frequency]),
+        nextDueOn: dateOnly(plan.dueOffsetDays),
+        leadTimeDays: 14, toleranceDays: toleranceByFrequency[frequency], isActive: true,
       },
     });
   }
 
-  // ── A reactive job with two visits, to exercise the work model ────────────
-  const firePanel = assets[0]!;
-  const job = await prisma.job.create({
-    data: {
-      orgId: entirefm.id, clientId: client.id, siteId: leeds.id, contractId: contract.id,
-      assetId: firePanel.id, reference: 'EFM-J-2027-00001',
-      title: 'Fire alarm panel showing zone 4 fault',
-      description: 'Panel in reception showing a fault on zone 4. Audible silenced on site.',
-      type: 'REACTIVE', priority: 'P2_URGENT', status: 'IN_PROGRESS',
-      slaStartAt: new Date('2027-01-12T09:15:00Z'),
-      respondedAt: new Date('2027-01-12T09:38:00Z'),
-      attendedAt: new Date('2027-01-12T13:05:00Z'),
-      visits: {
-        create: [
-          {
-            orgId: entirefm.id, sequence: 1, status: 'COMPLETED',
-            plannedStartAt: new Date('2027-01-12T13:00:00Z'),
-            travelStartedAt: new Date('2027-01-12T12:20:00Z'),
-            arrivedAt: new Date('2027-01-12T13:05:00Z'),
-            departedAt: new Date('2027-01-12T14:40:00Z'),
-            outcome: 'PARTS_ON_ORDER',
-            outcomeNotes: 'Zone 4 loop fault traced to a failed detector base in the stockroom. Base ordered.',
-            recommendation: 'Replace detector base. Consider loop survey — three bases now replaced in twelve months.',
-            assignments: { create: [{ orgId: entirefm.id, userId: dave.id, isPrimary: true, trade: 'electrician' }] },
-          },
-          {
-            orgId: entirefm.id, sequence: 2, status: 'PLANNED',
-            plannedStartAt: new Date('2027-01-16T09:00:00Z'),
-            plannedEndAt: new Date('2027-01-16T11:00:00Z'),
-            assignments: { create: [{ orgId: entirefm.id, userId: dave.id, isPrimary: true, trade: 'electrician' }] },
-          },
-        ],
+  // ── Jobs ───────────────────────────────────────────────────────────────────
+  // Jobs are created directly, which skips the service layer, so every deadline is
+  // computed here through `recomputeSlaTargets` once the job and its clock-stops exist.
+  // `attendedAt` and `fixedAt` are copied from the visit that earned them, never invented.
+  const year = Number(londonDate().slice(0, 4));
+  let jobNumber = 0;
+
+  async function seedJob(spec: JobSpec) {
+    const visits = spec.visits ?? [];
+    const arrivals = visits.flatMap((v) => (v.arrivedAt ? [v.arrivedAt.getTime()] : []));
+    const fixingVisit = visits.find((v) => v.outcome === 'FIXED');
+    jobNumber += 1;
+
+    const created = await prisma.job.create({
+      data: {
+        orgId: entirefm.id, clientId: client.id, siteId: spec.siteId, contractId: contract.id,
+        assetId: spec.assetId, ppmScheduleId: spec.ppmScheduleId,
+        reference: `EFM-J-${year}-${String(jobNumber).padStart(5, '0')}`,
+        title: spec.title, description: spec.description,
+        type: spec.type ?? 'REACTIVE', priority: spec.priority, status: spec.status,
+        slaStartAt: spec.slaStartAt,
+        respondedAt: spec.respondedAt,
+        attendedAt: arrivals.length > 0 ? new Date(Math.min(...arrivals)) : undefined,
+        fixedAt: fixingVisit?.departedAt,
+        completedAt: spec.status === 'COMPLETED' ? fixingVisit?.departedAt : undefined,
+        visits: {
+          create: visits.map((v, index) => ({
+            orgId: entirefm.id, sequence: index + 1, status: v.status,
+            plannedStartAt: v.plannedStartAt, plannedEndAt: v.plannedEndAt,
+            travelStartedAt: v.travelStartedAt, arrivedAt: v.arrivedAt, departedAt: v.departedAt,
+            outcome: v.outcome, outcomeNotes: v.outcomeNotes, recommendation: v.recommendation,
+            assignments: v.assignee
+              ? { create: [{ orgId: entirefm.id, isPrimary: true, ...v.assignee }] }
+              : undefined,
+          })),
+        },
+        clockStops: spec.clockStop ? { create: [{ orgId: entirefm.id, ...spec.clockStop }] } : undefined,
       },
-      // Waiting on the part: the SLA clock must not run while it does.
-      clockStops: {
-        create: [{
-          orgId: entirefm.id, reason: 'AWAITING_PARTS',
-          note: 'Detector base on order, 2-day lead time.',
-          startedAt: new Date('2027-01-12T14:40:00Z'),
-        }],
+      include: { visits: true },
+    });
+
+    // The seed's owner client satisfies the service's `TenantDb` structurally.
+    await recomputeSlaTargets(prisma, entirefm.id, created.id);
+
+    return created;
+  }
+
+  const asset = (categoryCode: string) => assets.find((a) => a.categoryCode === categoryCode)!;
+  const engineer = (user: { id: string }, trade: string) => ({ userId: user.id, trade });
+
+  // A reactive job with two visits, held for parts: the clock-stop is still running, so
+  // the fix deadline is pushed out for as long as it does.
+  const job = await seedJob({
+    siteId: leeds.id, assetId: asset('fire-alarm-system').id,
+    title: 'Fire alarm panel showing zone 4 fault',
+    description: 'Panel in reception showing a fault on zone 4. Audible silenced on site.',
+    priority: 'P2_URGENT', status: 'ON_HOLD',
+    slaStartAt: londonAt(-2, 9, 15), respondedAt: londonAt(-2, 9, 38),
+    visits: [
+      {
+        status: 'COMPLETED',
+        plannedStartAt: londonAt(-2, 13, 0), plannedEndAt: londonAt(-2, 15, 0),
+        travelStartedAt: londonAt(-2, 12, 20), arrivedAt: londonAt(-2, 13, 5), departedAt: londonAt(-2, 14, 40),
+        outcome: 'PARTS_ON_ORDER',
+        outcomeNotes: 'Zone 4 loop fault traced to a failed detector base in the stockroom. Base ordered.',
+        recommendation: 'Replace detector base. Consider loop survey — three bases now replaced in twelve months.',
+        assignee: engineer(dave, 'electrician'),
       },
+      {
+        status: 'PLANNED',
+        plannedStartAt: londonAt(1, 9, 0), plannedEndAt: londonAt(1, 11, 0),
+        assignee: engineer(dave, 'electrician'),
+      },
+    ],
+    // Waiting on the part: the SLA clock must not run while it does.
+    clockStop: {
+      reason: 'AWAITING_PARTS', note: 'Detector base on order, 2-day lead time.',
+      startedAt: londonAt(-2, 14, 40),
     },
-    include: { visits: true },
   });
 
   const firstVisit = job.visits.find((v) => v.sequence === 1)!;
@@ -385,22 +566,252 @@ async function main() {
       {
         orgId: entirefm.id, jobId: job.id, visitId: firstVisit.id, userId: dave.id,
         kind: 'TRAVEL', trade: 'electrician', band: 'STANDARD',
-        startedAt: new Date('2027-01-12T12:20:00Z'), endedAt: new Date('2027-01-12T13:05:00Z'),
+        startedAt: londonAt(-2, 12, 20), endedAt: londonAt(-2, 13, 5),
         minutes: 45, costPerHour: '28.00', sellPerHour: '68.00', isBillable: true,
       },
       {
         orgId: entirefm.id, jobId: job.id, visitId: firstVisit.id, userId: dave.id,
         kind: 'ON_SITE', trade: 'electrician', band: 'STANDARD',
-        startedAt: new Date('2027-01-12T13:05:00Z'), endedAt: new Date('2027-01-12T14:40:00Z'),
+        startedAt: londonAt(-2, 13, 5), endedAt: londonAt(-2, 14, 40),
         minutes: 95, costPerHour: '28.00', sellPerHour: '68.00', isBillable: true,
+      },
+    ],
+  });
+
+  // P1, acknowledged within target and then left: no visit, fix deadline long gone.
+  const p1Start = londonAt(-5, 10, 20);
+  await seedJob({
+    siteId: manchester.id,
+    title: 'Total loss of power to sales-floor lighting',
+    description: 'Lighting circuits on the sales floor have tripped and will not reset. Unit trading in reduced light; centre management want an engineer urgently.',
+    priority: 'P1_EMERGENCY', status: 'ACKNOWLEDGED',
+    slaStartAt: p1Start, respondedAt: plusMinutes(p1Start, 25),
+  });
+
+  // Two P2s inside the last fifth of their fix window. Each has had a first visit and
+  // needs a return today.
+  const chillerStart = startWithFixRemaining(1440, 30, 100);
+  await seedJob({
+    siteId: sheffield.id,
+    title: 'Chiller 2 high-pressure lockout',
+    description: 'Chiller 2 locking out on high pressure shortly after start-up. Sales-floor temperature rising.',
+    priority: 'P2_URGENT', status: 'IN_PROGRESS',
+    slaStartAt: chillerStart, respondedAt: plusMinutes(chillerStart, 15),
+    visits: [
+      {
+        status: 'COMPLETED',
+        plannedStartAt: plusMinutes(chillerStart, 90), plannedEndAt: plusMinutes(chillerStart, 210),
+        travelStartedAt: plusMinutes(chillerStart, 75), arrivedAt: plusMinutes(chillerStart, 95),
+        departedAt: plusMinutes(chillerStart, 200),
+        outcome: 'RETURN_REQUIRED',
+        outcomeNotes: 'High-pressure switch tripping on start-up. Condenser fans checked and running.',
+        recommendation: 'Return with gauges and a replacement pressure transducer.',
+        assignee: engineer(dave, 'hvac-engineer'),
+      },
+      {
+        status: 'ON_SITE',
+        plannedStartAt: londonAt(0, 11, 30), plannedEndAt: londonAt(0, 13, 30),
+        travelStartedAt: londonAt(0, 10, 45), arrivedAt: londonAt(0, 11, 35),
+        assignee: engineer(dave, 'hvac-engineer'),
+      },
+    ],
+  });
+
+  const liftStart = startWithFixRemaining(1440, 150, 250);
+  await seedJob({
+    siteId: leeds.id, assetId: asset('passenger-lift').id,
+    title: 'Lift 1 stopping short of landing level',
+    description: 'Car 1 intermittently stops 40mm short of the landing. Lift left in service with a warning notice; customers are tripping.',
+    priority: 'P2_URGENT', status: 'SCHEDULED',
+    slaStartAt: liftStart, respondedAt: plusMinutes(liftStart, 20),
+    visits: [
+      {
+        status: 'COMPLETED',
+        plannedStartAt: plusMinutes(liftStart, 120), plannedEndAt: plusMinutes(liftStart, 240),
+        travelStartedAt: plusMinutes(liftStart, 100), arrivedAt: plusMinutes(liftStart, 125),
+        departedAt: plusMinutes(liftStart, 225),
+        outcome: 'RETURN_REQUIRED',
+        outcomeNotes: 'Levelling fault reproduced; encoder signal intermittent.',
+        recommendation: 'Replace the car encoder.',
+        assignee: { subcontractorId: brightwell.id, trade: 'lift-engineer' },
+      },
+      {
+        status: 'PLANNED',
+        plannedStartAt: londonAt(0, 14, 0), plannedEndAt: londonAt(0, 16, 30),
+        assignee: { subcontractorId: brightwell.id, trade: 'lift-engineer' },
+      },
+    ],
+  });
+
+  // Raised and acknowledged but not yet planned: these fill "Jobs with no visit".
+  await seedJob({
+    siteId: leeds.id,
+    title: 'Customer WC extractor fan noisy',
+    description: 'Extractor in the ground-floor customer WC is rattling. Not affecting use.',
+    priority: 'P3_ROUTINE', status: 'OPEN',
+    slaStartAt: londonAt(0, 9, 40),
+  });
+
+  await seedJob({
+    siteId: manchester.id,
+    title: 'Staff entrance door closer detached',
+    description: 'Closer has come away from the frame and the door no longer self-closes.',
+    priority: 'P3_ROUTINE', status: 'ACKNOWLEDGED',
+    slaStartAt: londonAt(-1, 15, 10), respondedAt: londonAt(-1, 15, 50),
+  });
+
+  // Visits today, spread across the resource rows at 09:00, 11:30 and 14:00.
+  await seedJob({
+    siteId: manchester.id,
+    title: 'Hand dryer not working — customer WC',
+    description: 'Hand dryer in the customer WC dead; cleaners report it has been off since yesterday.',
+    priority: 'P3_ROUTINE', status: 'COMPLETED',
+    slaStartAt: londonAt(-1, 16, 30), respondedAt: londonAt(-1, 16, 50),
+    visits: [
+      {
+        status: 'COMPLETED',
+        plannedStartAt: londonAt(0, 9, 0), plannedEndAt: londonAt(0, 10, 0),
+        travelStartedAt: londonAt(0, 8, 30), arrivedAt: londonAt(0, 9, 5), departedAt: londonAt(0, 9, 50),
+        outcome: 'FIXED',
+        outcomeNotes: 'Fused spur isolator found off. Reinstated and tested; no fault with the unit.',
+        assignee: engineer(callum, 'multi-skilled'),
+      },
+    ],
+  });
+
+  await seedJob({
+    siteId: sheffield.id,
+    title: 'Intermittent emergency lighting failure — first floor',
+    description: 'Several first-floor fittings dropping out during the daily check. Statutory lighting, so priority is the client\'s log book.',
+    priority: 'P3_ROUTINE', status: 'IN_PROGRESS',
+    slaStartAt: londonAt(-1, 11, 15), respondedAt: londonAt(-1, 11, 45),
+    visits: [
+      {
+        status: 'ON_SITE',
+        plannedStartAt: londonAt(0, 11, 30), plannedEndAt: londonAt(0, 13, 0),
+        travelStartedAt: londonAt(0, 11, 0), arrivedAt: londonAt(0, 11, 35),
+        assignee: engineer(sam, 'electrician'),
+      },
+    ],
+  });
+
+  await seedJob({
+    siteId: leeds.id, assetId: asset('fire-alarm-system').id, type: 'PPM',
+    ppmScheduleId: ppmScheduleByCategory['fire-alarm-system']!.id,
+    title: 'Quarterly fire alarm inspection and test (BS 5839-1)',
+    description: 'Quarterly inspection and functional test of the fire detection and alarm system. Overdue against the schedule; raised and booked.',
+    priority: 'P4_PLANNED', status: 'SCHEDULED',
+    slaStartAt: londonAt(-14, 9, 0), respondedAt: londonAt(-14, 10, 0),
+    visits: [
+      {
+        status: 'PLANNED',
+        plannedStartAt: londonAt(0, 14, 0), plannedEndAt: londonAt(0, 16, 0),
+        assignee: engineer(callum, 'multi-skilled'),
+      },
+    ],
+  });
+
+  // Visits planned for today with nobody assigned: these fill "Visits with nobody assigned".
+  await seedJob({
+    siteId: manchester.id,
+    title: 'Roof access hatch not latching',
+    description: 'Hatch drops open when released. Roof access restricted until it is made safe.',
+    priority: 'P3_ROUTINE', status: 'SCHEDULED',
+    slaStartAt: londonAt(-1, 14, 0), respondedAt: londonAt(-1, 14, 45),
+    visits: [{ status: 'PLANNED', plannedStartAt: londonAt(0, 11, 30), plannedEndAt: londonAt(0, 12, 30) }],
+  });
+
+  await seedJob({
+    siteId: sheffield.id,
+    title: 'Replace failed LED panels — stockroom',
+    description: 'Four 600x600 LED panels out in the stockroom. Stock handling is being done by torchlight.',
+    priority: 'P3_ROUTINE', status: 'SCHEDULED',
+    slaStartAt: londonAt(-2, 15, 0), respondedAt: londonAt(-2, 15, 30),
+    visits: [{ status: 'PLANNED', plannedStartAt: londonAt(0, 14, 0), plannedEndAt: londonAt(0, 15, 30) }],
+  });
+
+  // Planned for later in the week, assigned.
+  await seedJob({
+    siteId: sheffield.id,
+    title: 'Relabel distribution board schedules — plant room',
+    description: 'Board schedules are handwritten and out of date. Relabel against the latest test results.',
+    priority: 'P4_PLANNED', status: 'SCHEDULED',
+    slaStartAt: londonAt(-2, 10, 30), respondedAt: londonAt(-2, 12, 0),
+    visits: [
+      {
+        status: 'PLANNED',
+        plannedStartAt: londonAt(5, 9, 0), plannedEndAt: londonAt(5, 12, 0),
+        assignee: engineer(callum, 'multi-skilled'),
+      },
+    ],
+  });
+
+  await seedJob({
+    siteId: leeds.id, assetId: asset('air-handling-unit').id,
+    title: 'AHU 1 supply fan vibration',
+    description: 'Vibration felt through the plant-room floor when AHU 1 ramps up. Belt and bearings to be checked.',
+    priority: 'P3_ROUTINE', status: 'SCHEDULED',
+    slaStartAt: londonAt(-1, 13, 20), respondedAt: londonAt(-1, 14, 10),
+    visits: [
+      {
+        status: 'PLANNED',
+        plannedStartAt: londonAt(1, 10, 0), plannedEndAt: londonAt(1, 13, 0),
+        assignee: engineer(callum, 'multi-skilled'),
+      },
+    ],
+  });
+
+  // Finished work: one fixed inside its target, one fixed late, so the SLA report has
+  // both a met and a breached fix to explain.
+  await seedJob({
+    siteId: leeds.id, assetId: asset('emergency-lighting').id,
+    title: 'Replace failed emergency light fitting — stockroom corridor',
+    description: 'Fitting failed the monthly flick test. Replace and retest.',
+    priority: 'P3_ROUTINE', status: 'COMPLETED',
+    slaStartAt: londonAt(-6, 10, 0), respondedAt: londonAt(-6, 10, 30),
+    visits: [
+      {
+        status: 'COMPLETED',
+        plannedStartAt: londonAt(-5, 9, 0), plannedEndAt: londonAt(-5, 10, 30),
+        travelStartedAt: londonAt(-5, 8, 30), arrivedAt: londonAt(-5, 9, 5), departedAt: londonAt(-5, 10, 20),
+        outcome: 'FIXED',
+        outcomeNotes: 'Fitting and battery pack replaced. Three-hour duration test passed.',
+        assignee: engineer(sam, 'electrician'),
+      },
+    ],
+  });
+
+  const lateStart = londonAt(-12, 13, 0);
+  await seedJob({
+    siteId: manchester.id,
+    title: 'Staff kitchen hot water unit not reaching temperature',
+    description: 'Under-sink unit delivering lukewarm water only. Raised by the centre manager.',
+    priority: 'P2_URGENT', status: 'COMPLETED',
+    slaStartAt: lateStart, respondedAt: plusMinutes(lateStart, 45),
+    visits: [
+      {
+        status: 'COMPLETED',
+        plannedStartAt: londonAt(-9, 11, 0), plannedEndAt: londonAt(-9, 13, 0),
+        travelStartedAt: londonAt(-9, 10, 15), arrivedAt: londonAt(-9, 11, 30), departedAt: londonAt(-9, 12, 30),
+        outcome: 'RETURN_REQUIRED',
+        outcomeNotes: 'Thermostat and element both suspect. Element not held on the van.',
+        assignee: engineer(dave, 'hvac-engineer'),
+      },
+      {
+        status: 'COMPLETED',
+        plannedStartAt: londonAt(-6, 10, 0), plannedEndAt: londonAt(-6, 11, 30),
+        travelStartedAt: londonAt(-6, 9, 30), arrivedAt: londonAt(-6, 10, 0), departedAt: londonAt(-6, 11, 15),
+        outcome: 'FIXED',
+        outcomeNotes: 'Element and thermostat replaced. Delivering at 65°C.',
+        assignee: engineer(dave, 'hvac-engineer'),
       },
     ],
   });
 
   await prisma.numberSequence.createMany({
     data: [
-      { orgId: entirefm.id, kind: 'JOB', year: 2027, lastValue: 1 },
-      { orgId: entirefm.id, kind: 'CONTRACT', year: 2027, lastValue: 1 },
+      { orgId: entirefm.id, kind: 'JOB', year, lastValue: jobNumber },
+      { orgId: entirefm.id, kind: 'CONTRACT', year: 2026, lastValue: 1 },
     ],
   });
 
@@ -411,7 +822,9 @@ async function main() {
     assets: await prisma.asset.count(),
     regimeTasks: await prisma.maintenanceRegimeTask.count(),
     ppmSchedules: await prisma.ppmSchedule.count(),
+    jobs: await prisma.job.count(),
     visits: await prisma.visit.count(),
+    jobsWithDeadlines: await prisma.job.count({ where: { fixDueAt: { not: null } } }),
   };
 
   console.log('Seeded:', counts);

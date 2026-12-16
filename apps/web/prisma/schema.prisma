@@ -1266,6 +1266,10 @@ model PpmSchedule {
   nextDueOn  DateTime?    @db.Date
   /// Days ahead of nextDueOn that the job should be raised.
   leadTimeDays Int        @default(14)
+  /// Days after nextDueOn within which completion still counts as compliant. Statutory
+  /// regimes are usually zero; a monthly SFG20 task commonly carries a week or two.
+  /// Read by `ppmState`, which is what a client auditor is ultimately looking at.
+  toleranceDays Int       @default(0)
   isActive   Boolean      @default(true)
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
