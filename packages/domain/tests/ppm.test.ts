@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advance, completedOnTime, nextDueOn, occurrencesBetween, occurrencesPerYear, ppmState, raiseOn,
-} from '../../src/domain/ppm.js';
+} from '../src/ppm.js';
 
 describe('advance', () => {
   it('advances by weeks', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   deriveCostLines, labourCostLines, summariseCosts, type ExpenseInput, type PartUsageInput,
   type SupplierInvoiceInput, type TimeEntryInput,
-} from '../../src/domain/costing.js';
+} from '../src/costing.js';
 
 const onSite = (over: Partial<TimeEntryInput> = {}): TimeEntryInput => ({
   id: 'te-1', kind: 'ON_SITE', minutes: 120, costPerHour: '28.00', sellPerHour: '65.00',

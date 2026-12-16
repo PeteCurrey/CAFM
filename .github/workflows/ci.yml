@@ -46,13 +46,14 @@ jobs:
       - run: npm ci
 
       - name: Apply migrations
-        run: npx prisma migrate deploy
+        run: npm run db:deploy
 
       - name: Check the schema and migrations have not drifted apart
         run: |
           psql "$DATABASE_URL" -c 'DROP DATABASE IF EXISTS cafm_shadow' || true
           psql "$DATABASE_URL" -c 'CREATE DATABASE cafm_shadow'
-          npx prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
+          npm exec --workspace @cafm/web -- prisma migrate diff \
+            --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
 
       - run: npm run typecheck
 

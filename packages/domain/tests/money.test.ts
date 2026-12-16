@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   documentTotals, formatMoney, labourAmount, lineTotals, margin, money, round2, sum,
-} from '../../src/domain/money.js';
+} from '../src/money.js';
 
 describe('round2', () => {
   it('rounds half away from zero, as accounts packages do', () => {

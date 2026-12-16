@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { adminDb, withTenant, type TenantDb } from './db.js';
-import { membershipHas, type Permission, type Role } from './permissions.js';
+import { membershipHas, type Permission, type Role } from '@cafm/domain/permissions';
 
 /**
  * The authorisation boundary.

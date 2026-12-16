@@ -1,0 +1,25 @@
+{
+  "name": "@cafm/domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./money": "./src/money.ts",
+    "./coverage": "./src/coverage.ts",
+    "./ppm": "./src/ppm.ts",
+    "./costing": "./src/costing.ts",
+    "./permissions": "./src/permissions.ts"
+  },
+  "dependencies": {
+    "date-fns-tz": "^3.2.0",
+    "decimal.js": "^10.5.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vitest": "^5.1.2"
+  }
+}

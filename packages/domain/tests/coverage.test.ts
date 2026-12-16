@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALWAYS_OPEN, addCoverageMinutes, businessHours, coverageMinutesBetween, dueAt,
   elapsedCoverageMinutes, slaState, type CoverageCalendar,
-} from '../../src/domain/coverage.js';
+} from '../src/coverage.js';
 
 /** Mon–Fri 08:00–17:00 Europe/London: the ordinary hard-FM contract. */
 const mf8to5 = businessHours(8 * 60, 17 * 60, 'Europe/London');

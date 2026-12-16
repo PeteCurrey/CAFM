@@ -1,5 +1,8 @@
-import 'dotenv/config';
+import { config } from 'dotenv';
 import { defineConfig, env } from 'prisma/config';
+
+// One .env at the repo root, whatever directory a command is run from.
+config({ path: new URL('../../.env', import.meta.url).pathname });
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
