@@ -7,13 +7,16 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./engine": "./src/engine.ts",
-    "./memory-storage": "./src/memory-storage.ts"
+    "./memory-storage": "./src/memory-storage.ts",
+    "./sqlite-storage": "./src/sqlite-storage.ts",
+    "./http-transport": "./src/http-transport.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json"
   },
   "devDependencies": {
     "typescript": "^5.8.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@types/node": "^22.15.0"
   }
 }

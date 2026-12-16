@@ -1,0 +1,10 @@
+{
+  // The tests may use Node — they run in vitest. `src` may not, and `tsconfig.json`
+  // proves it by compiling with no `@types` and no DOM lib at all: the Expo app has
+  // neither, so anything `src` reaches for had better be in ES2022.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
+}
