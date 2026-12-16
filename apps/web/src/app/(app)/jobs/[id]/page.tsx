@@ -112,7 +112,9 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       </div>
 
       {canDispatch && !isClosed ? (
-        <ScheduleVisitControl jobId={job.id} resources={resources} defaultStart={defaultStart} />
+        <div className="self-start">
+          <ScheduleVisitControl jobId={job.id} resources={resources} defaultStart={defaultStart} />
+        </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
@@ -211,21 +213,6 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         </div>
 
         <aside className="flex flex-col gap-4">
-          {canWrite && !isClosed ? (
-            <section className="rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-5">
-              <h2 className="label">Controls</h2>
-              <div className="mt-3 flex flex-col gap-5">
-                <PriorityControl jobId={job.id} priority={job.priority} />
-                <div className="border-t border-[var(--color-line)] pt-4">
-                  <ClockStopControl jobId={job.id} openReasons={openStopReasons} />
-                </div>
-                <div className="border-t border-[var(--color-line)] pt-4">
-                  <CancelJobControl jobId={job.id} />
-                </div>
-              </div>
-            </section>
-          ) : null}
-
           <section className="rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-5">
             <h2 className="label">
               Service level
@@ -276,6 +263,21 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               </div>
             ) : null}
           </section>
+
+          {canWrite && !isClosed ? (
+            <section className="rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-5">
+              <h2 className="label">Controls</h2>
+              <div className="mt-3 flex flex-col gap-5">
+                <PriorityControl jobId={job.id} priority={job.priority} />
+                <div className="border-t border-[var(--color-line)] pt-4">
+                  <ClockStopControl jobId={job.id} openReasons={openStopReasons} />
+                </div>
+                <div className="border-t border-[var(--color-line)] pt-4">
+                  <CancelJobControl jobId={job.id} />
+                </div>
+              </div>
+            </section>
+          ) : null}
 
           <section className="rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-5">
             <h2 className="label">

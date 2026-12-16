@@ -218,6 +218,16 @@ describe('slaState', () => {
     expect(slaState(due, null, at('2026-01-08T11:45:00Z'), 240)).toBe('AT_RISK');
   });
 
+  it('never reports AT_RISK without the size of the window, however close the deadline', () => {
+    // One minute from the deadline, and still PENDING: with no targetMinutes there is no
+    // "last fifth" to be inside. A caller that leaves the argument out silently loses the
+    // early warning, which is how the jobs list once stopped warning before a breach. Do
+    // not simplify the signature on the strength of this passing.
+    expect(slaState(due, null, at('2026-01-08T11:59:00Z'))).toBe('PENDING');
+    expect(slaState(due, null, at('2026-01-08T11:59:00Z'), undefined)).toBe('PENDING');
+    expect(slaState(due, null, at('2026-01-08T11:59:00Z'), 0)).toBe('PENDING');
+  });
+
   it('reports PENDING with time in hand', () => {
     expect(slaState(due, null, at('2026-01-08T09:00:00Z'), 240)).toBe('PENDING');
   });
