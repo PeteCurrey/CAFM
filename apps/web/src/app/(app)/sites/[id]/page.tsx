@@ -5,6 +5,7 @@ import { getSiteDetail } from '../../../../server/queries/sites';
 import { getOrgSummary } from '../../../../server/queries/org';
 import { PriorityBadge, statusLabel } from '../../../../components/badges';
 import { formatInstant } from '../../../../components/time';
+import { TableCard } from '../../../../components/table';
 
 export const dynamic = 'force-dynamic';
 
@@ -146,53 +147,51 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
             filling before the first PPM visit.
           </p>
         ) : (
-          <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface-raised)]">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-line)] text-left">
-                  <th className="label px-4 py-3">Asset</th>
-                  <th className="label px-4 py-3">Tag</th>
-                  <th className="label px-4 py-3">Category</th>
-                  <th className="label px-4 py-3">Location</th>
-                  <th className="label px-4 py-3">Condition</th>
-                  <th className="label px-4 py-3">Criticality</th>
+          <TableCard minWidth="min-w-[48rem]">
+            <thead>
+              <tr className="border-b border-[var(--color-line)] text-left">
+                <th className="label px-4 py-3">Asset</th>
+                <th className="label px-4 py-3">Tag</th>
+                <th className="label px-4 py-3">Category</th>
+                <th className="label px-4 py-3">Location</th>
+                <th className="label px-4 py-3">Condition</th>
+                <th className="label px-4 py-3">Criticality</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--color-line)]">
+              {site.assets.map((asset) => (
+                <tr key={asset.id}>
+                  <td className="px-4 py-3">
+                    {asset.name}
+                    {asset.isStatutory ? (
+                      <span
+                        className="ml-2 rounded-full px-2 py-0.5 text-xs text-[var(--color-accent)]"
+                        style={{ background: 'var(--color-accent-soft)' }}
+                        title="A statutory duty attaches to this asset"
+                      >
+                        statutory
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="data px-4 py-3 text-[var(--color-ink-muted)]">
+                    {asset.assetTag ?? '—'}
+                  </td>
+                  <td className="data px-4 py-3 text-[var(--color-ink-muted)]">
+                    {asset.categoryCode.replace(/-/g, ' ')}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--color-ink-muted)]">
+                    {asset.locationNote ?? '—'}
+                  </td>
+                  <td className="data px-4 py-3 text-[var(--color-ink-muted)]">
+                    {asset.conditionGrade ? `${asset.conditionGrade}/5` : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-[var(--color-ink-muted)]">
+                    {asset.criticality.replace(/_/g, ' ').toLowerCase()}
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--color-line)]">
-                {site.assets.map((asset) => (
-                  <tr key={asset.id}>
-                    <td className="px-4 py-3">
-                      {asset.name}
-                      {asset.isStatutory ? (
-                        <span
-                          className="ml-2 rounded-full px-2 py-0.5 text-xs text-[var(--color-accent)]"
-                          style={{ background: 'var(--color-accent-soft)' }}
-                          title="A statutory duty attaches to this asset"
-                        >
-                          statutory
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="data px-4 py-3 text-[var(--color-ink-muted)]">
-                      {asset.assetTag ?? '—'}
-                    </td>
-                    <td className="data px-4 py-3 text-[var(--color-ink-muted)]">
-                      {asset.categoryCode.replace(/-/g, ' ')}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-ink-muted)]">
-                      {asset.locationNote ?? '—'}
-                    </td>
-                    <td className="data px-4 py-3 text-[var(--color-ink-muted)]">
-                      {asset.conditionGrade ? `${asset.conditionGrade}/5` : '—'}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--color-ink-muted)]">
-                      {asset.criticality.replace(/_/g, ' ').toLowerCase()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </TableCard>
         )}
       </section>
     </div>

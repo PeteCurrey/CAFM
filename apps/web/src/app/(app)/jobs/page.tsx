@@ -5,6 +5,7 @@ import { jobStatusCounts, listJobs, type JobListFilters } from '../../../server/
 import { getOrgSummary } from '../../../server/queries/org';
 import { JOB_READ_ANY } from '@cafm/domain/permissions';
 import { PriorityBadge, SlaBadge, statusLabel } from '../../../components/badges';
+import { TableCard } from '../../../components/table';
 import { formatCountdown, formatInstant } from '../../../components/time';
 import { JobFilters, OPEN_STATUS_GROUP } from './filters';
 import type { JobPriority, JobStatus } from '../../../../generated/prisma/enums';
@@ -92,80 +93,78 @@ export default async function JobsPage({
           Nothing matches these filters.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface-raised)]">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-[var(--color-line)] text-left">
-                <th className="label px-4 py-3">Ref</th>
-                <th className="label px-4 py-3">Job</th>
-                <th className="label px-4 py-3">Site</th>
-                <th className="label px-4 py-3">Status</th>
-                <th className="label px-4 py-3">Engineer</th>
-                <th className="label px-4 py-3">Attend</th>
-                <th className="label px-4 py-3">Fix</th>
-                <th className="label px-4 py-3">Due</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--color-line)]">
-              {rows.map((job) => (
-                <tr key={job.id} className="group transition-colors hover:bg-[var(--color-hover)]">
-                  <td className="px-4 py-3 align-top whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                      <PriorityBadge priority={job.priority} />
-                      <Link
-                        href={`/jobs/${job.id}`}
-                        className="data whitespace-nowrap text-xs text-[var(--color-accent)] group-hover:underline"
-                      >
-                        {job.reference}
-                      </Link>
-                    </div>
-                  </td>
-                  <td className="max-w-[22rem] px-4 py-3 align-top">
-                    <Link href={`/jobs/${job.id}`} className="block truncate">
-                      {job.title}
+        <TableCard minWidth="min-w-[64rem]">
+          <thead>
+            <tr className="border-b border-[var(--color-line)] text-left">
+              <th className="label px-4 py-3">Ref</th>
+              <th className="label px-4 py-3">Job</th>
+              <th className="label px-4 py-3">Site</th>
+              <th className="label px-4 py-3">Status</th>
+              <th className="label px-4 py-3">Engineer</th>
+              <th className="label px-4 py-3">Attend</th>
+              <th className="label px-4 py-3">Fix</th>
+              <th className="label px-4 py-3">Due</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--color-line)]">
+            {rows.map((job) => (
+              <tr key={job.id} className="group transition-colors hover:bg-[var(--color-hover)]">
+                <td className="px-4 py-3 align-top whitespace-nowrap">
+                  <div className="flex items-center gap-2">
+                    <PriorityBadge priority={job.priority} />
+                    <Link
+                      href={`/jobs/${job.id}`}
+                      className="data whitespace-nowrap text-xs text-[var(--color-accent)] group-hover:underline"
+                    >
+                      {job.reference}
                     </Link>
-                    <span className="text-xs text-[var(--color-ink-muted)]">{job.clientName}</span>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <span className="block">{job.siteName}</span>
-                    <span className="data text-xs text-[var(--color-ink-muted)]">
-                      {job.sitePostcode}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <span className="text-[var(--color-ink-muted)]">{statusLabel(job.status)}</span>
-                    {job.isOnHold ? (
-                      <span className="ml-1 text-xs text-[var(--color-at-risk)]">clock stopped</span>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-3 align-top text-[var(--color-ink-muted)]">
-                    {job.engineerNames.length ? job.engineerNames.join(', ') : '—'}
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <SlaBadge state={job.attendState} />
-                  </td>
-                  <td className="px-4 py-3 align-top">
-                    <SlaBadge state={job.fixState} />
-                  </td>
-                  <td className="px-4 py-3 align-top whitespace-nowrap">
-                    {job.nextDueAt ? (
-                      <>
-                        <span className="data block">
-                          {formatInstant(job.nextDueAt, org.timezone)}
-                        </span>
-                        <span className="text-xs text-[var(--color-ink-muted)]">
-                          {formatCountdown(job.nextDueAt, now)}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-[var(--color-ink-faint)]">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                </td>
+                <td className="max-w-[22rem] px-4 py-3 align-top">
+                  <Link href={`/jobs/${job.id}`} className="block truncate">
+                    {job.title}
+                  </Link>
+                  <span className="text-xs text-[var(--color-ink-muted)]">{job.clientName}</span>
+                </td>
+                <td className="px-4 py-3 align-top">
+                  <span className="block">{job.siteName}</span>
+                  <span className="data text-xs text-[var(--color-ink-muted)]">
+                    {job.sitePostcode}
+                  </span>
+                </td>
+                <td className="px-4 py-3 align-top">
+                  <span className="text-[var(--color-ink-muted)]">{statusLabel(job.status)}</span>
+                  {job.isOnHold ? (
+                    <span className="ml-1 text-xs text-[var(--color-at-risk)]">clock stopped</span>
+                  ) : null}
+                </td>
+                <td className="px-4 py-3 align-top text-[var(--color-ink-muted)]">
+                  {job.engineerNames.length ? job.engineerNames.join(', ') : '—'}
+                </td>
+                <td className="px-4 py-3 align-top">
+                  <SlaBadge state={job.attendState} />
+                </td>
+                <td className="px-4 py-3 align-top">
+                  <SlaBadge state={job.fixState} />
+                </td>
+                <td className="px-4 py-3 align-top whitespace-nowrap">
+                  {job.nextDueAt ? (
+                    <>
+                      <span className="data block">
+                        {formatInstant(job.nextDueAt, org.timezone)}
+                      </span>
+                      <span className="text-xs text-[var(--color-ink-muted)]">
+                        {formatCountdown(job.nextDueAt, now)}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[var(--color-ink-faint)]">—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </TableCard>
       )}
 
       {lastPage > 1 ? (

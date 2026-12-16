@@ -6,6 +6,7 @@ import { getOrgSummary } from '../../../server/queries/org';
 import { PriorityBadge, SlaBadge } from '../../../components/badges';
 import { formatInstant } from '../../../components/time';
 import { fromZonedTime } from 'date-fns-tz';
+import { TableCard } from '../../../components/table';
 
 export const metadata = { title: 'Schedule' };
 export const dynamic = 'force-dynamic';
@@ -138,60 +139,58 @@ export default async function SchedulePage({
 
       <section>
         <h2 className="label mb-3 block">Resources</h2>
-        <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface-raised)]">
-          <table className="w-full border-collapse text-sm">
-            <tbody className="divide-y divide-[var(--color-line)]">
-              {board.resources.map((resource) => {
-                const assigned = byResource.get(resource.id) ?? [];
-                return (
-                  <tr key={resource.id} className="align-top">
-                    <th
-                      scope="row"
-                      className="w-52 px-5 py-4 text-left align-top"
-                    >
-                      {resource.name}
-                      <span className="block text-xs text-[var(--color-ink-muted)]">
-                        {resource.kind === 'USER' ? 'internal' : 'subcontractor'}
-                        {assigned.length ? ` · ${assigned.length} visit${assigned.length === 1 ? '' : 's'}` : ''}
-                      </span>
-                    </th>
-                    <td className="px-5 py-4">
-                      {assigned.length === 0 ? (
-                        <span className="text-xs text-[var(--color-ink-muted)]">No work today</span>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          {assigned.map((visit) => (
-                            <Link
-                              key={visit.id}
-                              href={`/jobs/${visit.jobId}`}
-                              className="flex min-w-60 flex-col gap-1.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] px-4 py-3 transition-colors hover:bg-[var(--color-hover)]"
-                            >
-                              <span className="flex items-center gap-2">
-                                <PriorityBadge priority={visit.priority} />
-                                <span className="data text-xs text-[var(--color-accent)]">
-                                  {visit.jobReference}
-                                </span>
-                                <span className="data ml-auto text-xs text-[var(--color-ink-muted)]">
-                                  {formatInstant(visit.plannedStartAt ?? visit.arrivedAt, tz, {
-                                    withDate: false,
-                                  })}
-                                </span>
+        <TableCard minWidth="min-w-[56rem]">
+          <tbody className="divide-y divide-[var(--color-line)]">
+            {board.resources.map((resource) => {
+              const assigned = byResource.get(resource.id) ?? [];
+              return (
+                <tr key={resource.id} className="align-top">
+                  <th
+                    scope="row"
+                    className="w-52 px-5 py-4 text-left align-top"
+                  >
+                    {resource.name}
+                    <span className="block text-xs text-[var(--color-ink-muted)]">
+                      {resource.kind === 'USER' ? 'internal' : 'subcontractor'}
+                      {assigned.length ? ` · ${assigned.length} visit${assigned.length === 1 ? '' : 's'}` : ''}
+                    </span>
+                  </th>
+                  <td className="px-5 py-4">
+                    {assigned.length === 0 ? (
+                      <span className="text-xs text-[var(--color-ink-muted)]">No work today</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {assigned.map((visit) => (
+                          <Link
+                            key={visit.id}
+                            href={`/jobs/${visit.jobId}`}
+                            className="flex min-w-60 flex-col gap-1.5 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface)] px-4 py-3 transition-colors hover:bg-[var(--color-hover)]"
+                          >
+                            <span className="flex items-center gap-2">
+                              <PriorityBadge priority={visit.priority} />
+                              <span className="data text-xs text-[var(--color-accent)]">
+                                {visit.jobReference}
                               </span>
-                              <span className="truncate text-xs">{visit.jobTitle}</span>
-                              <span className="truncate text-xs text-[var(--color-ink-muted)]">
-                                {visit.siteName} · {visit.sitePostcode}
+                              <span className="data ml-auto text-xs text-[var(--color-ink-muted)]">
+                                {formatInstant(visit.plannedStartAt ?? visit.arrivedAt, tz, {
+                                  withDate: false,
+                                })}
                               </span>
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                            </span>
+                            <span className="truncate text-xs">{visit.jobTitle}</span>
+                            <span className="truncate text-xs text-[var(--color-ink-muted)]">
+                              {visit.siteName} · {visit.sitePostcode}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </TableCard>
       </section>
     </div>
   );

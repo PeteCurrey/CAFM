@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requirePage } from '../../../server/auth';
 import { listSites } from '../../../server/queries/sites';
+import { TableCard } from '../../../components/table';
 
 export const metadata = { title: 'Sites' };
 export const dynamic = 'force-dynamic';
@@ -39,49 +40,47 @@ export default async function SitesPage({
           No sites match.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-surface-raised)]">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-[var(--color-line)] text-left">
-                <th className="label px-4 py-3">Site</th>
-                <th className="label px-4 py-3">Client</th>
-                <th className="label px-4 py-3">Address</th>
-                <th className="label px-4 py-3">Assets</th>
-                <th className="label px-4 py-3">Open jobs</th>
+        <TableCard minWidth="min-w-[42rem]">
+          <thead>
+            <tr className="border-b border-[var(--color-line)] text-left">
+              <th className="label px-4 py-3">Site</th>
+              <th className="label px-4 py-3">Client</th>
+              <th className="label px-4 py-3">Address</th>
+              <th className="label px-4 py-3">Assets</th>
+              <th className="label px-4 py-3">Open jobs</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--color-line)]">
+            {sites.map((site) => (
+              <tr key={site.id} className="group transition-colors hover:bg-[var(--color-hover)]">
+                <td className="px-4 py-3">
+                  <Link href={`/sites/${site.id}`} className="group-hover:underline">
+                    {site.name}
+                  </Link>
+                  {site.reference ? (
+                    <span className="data ml-2 text-xs text-[var(--color-ink-faint)]">
+                      {site.reference}
+                    </span>
+                  ) : null}
+                </td>
+                <td className="px-4 py-3 text-[var(--color-ink-muted)]">{site.clientName}</td>
+                <td className="px-4 py-3 text-[var(--color-ink-muted)]">
+                  {site.addressLine1}
+                  {site.city ? `, ${site.city}` : ''}
+                  <span className="data ml-2 text-[var(--color-ink-faint)]">{site.postcode}</span>
+                </td>
+                <td className="data px-4 py-3 text-[var(--color-ink-muted)]">{site.assetCount}</td>
+                <td className="data px-4 py-3">
+                  {site.openJobCount > 0 ? (
+                    <span className="text-[var(--color-accent)]">{site.openJobCount}</span>
+                  ) : (
+                    <span className="text-[var(--color-ink-faint)]">0</span>
+                  )}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--color-line)]">
-              {sites.map((site) => (
-                <tr key={site.id} className="group transition-colors hover:bg-[var(--color-hover)]">
-                  <td className="px-4 py-3">
-                    <Link href={`/sites/${site.id}`} className="group-hover:underline">
-                      {site.name}
-                    </Link>
-                    {site.reference ? (
-                      <span className="data ml-2 text-xs text-[var(--color-ink-faint)]">
-                        {site.reference}
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-3 text-[var(--color-ink-muted)]">{site.clientName}</td>
-                  <td className="px-4 py-3 text-[var(--color-ink-muted)]">
-                    {site.addressLine1}
-                    {site.city ? `, ${site.city}` : ''}
-                    <span className="data ml-2 text-[var(--color-ink-faint)]">{site.postcode}</span>
-                  </td>
-                  <td className="data px-4 py-3 text-[var(--color-ink-muted)]">{site.assetCount}</td>
-                  <td className="data px-4 py-3">
-                    {site.openJobCount > 0 ? (
-                      <span className="text-[var(--color-accent)]">{site.openJobCount}</span>
-                    ) : (
-                      <span className="text-[var(--color-ink-faint)]">0</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </TableCard>
       )}
     </div>
   );
