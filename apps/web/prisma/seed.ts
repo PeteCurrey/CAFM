@@ -5,6 +5,7 @@ import { dueAt, type CoverageCalendar } from '@cafm/domain/coverage';
 import { normaliseIdentifier } from '@cafm/domain/scanning';
 import type { JobPriority, JobStatus, JobType, VisitOutcome, VisitStatus } from '../generated/prisma/enums';
 import { recomputeSlaTargets } from '../src/server/services/sla';
+import { hashPassword } from '../src/server/auth/password';
 
 /**
  * Development seed: EntireFM as the first tenant, plus a second tenant so that tenant
@@ -155,6 +156,15 @@ async function main() {
   });
 
   // ── People ─────────────────────────────────────────────────────────────────
+  //
+  // Every seeded account gets the same password, hashed with the same parameters a real
+  // sign-in verifies against. One password across the seed is a development convenience
+  // and nothing else: it is printed at the end of this script, which is the clearest
+  // possible statement that it is not a secret and must never reach an environment that
+  // holds a real tenant's data.
+  const password = process.env.SEED_PASSWORD ?? 'entirefm-dev-password';
+  const passwordHash = await hashPassword(password);
+
   const people = await Promise.all(
     [
       { email: 'pete@entirefm.co.uk', name: 'Pete Currey', role: 'OWNER' as const },
@@ -165,6 +175,7 @@ async function main() {
       { email: 'callum@entirefm.co.uk', name: 'Callum Hughes', role: 'ENGINEER' as const },
     ].map(async ({ email, name, role }) => {
       const user = await prisma.user.create({ data: { email, name, verifiedAt: new Date() } });
+      await prisma.credential.create({ data: { userId: user.id, passwordHash } });
       await prisma.membership.create({
         data: { orgId: entirefm.id, userId: user.id, role, joinedAt: new Date() },
       });
@@ -328,6 +339,7 @@ async function main() {
   const brightwellUser = await prisma.user.create({
     data: { email: 'ian@brightwell-lifts.example', name: 'Ian Brightwell', verifiedAt: new Date() },
   });
+  await prisma.credential.create({ data: { userId: brightwellUser.id, passwordHash } });
   await prisma.membership.create({
     data: {
       orgId: entirefm.id, userId: brightwellUser.id, role: 'SUBCONTRACTOR',
@@ -894,10 +906,10 @@ async function main() {
 
   console.log('Seeded:', counts);
   console.log(
-    `\nDev sign-in cookie for Pete (set CAFM_DEV_SESSION to this value):\n  ` +
-      Buffer.from(
-        JSON.stringify({ userId: people[0]!.id, email: people[0]!.email, orgId: ENTIREFM }),
-      ).toString('base64url'),
+    `\nSign in at /sign-in with any of:\n` +
+      people.map((p) => `  ${p.email}  (${p.role.toLowerCase()})`).join('\n') +
+      `\n  ian@brightwell-lifts.example  (subcontractor)` +
+      `\n\nPassword for all of them: ${password}\n`,
   );
 }
 

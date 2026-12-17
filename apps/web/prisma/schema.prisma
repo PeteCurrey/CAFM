@@ -46,6 +46,7 @@ model Organisation {
   archivedAt DateTime?
 
   memberships       Membership[]
+  sessions          Session[]
   teams             Team[]
   skills            Skill[]
   certifications    Certification[]
@@ -115,6 +116,8 @@ model User {
   archivedAt DateTime?
 
   memberships      Membership[]
+  credential       Credential?
+  sessions         Session[]
   certifications   Certification[]
   visitAssignments VisitAssignment[]
   timeEntries      TimeEntry[]
@@ -1926,4 +1929,80 @@ model Notification {
   @@index([orgId, status])
   @@index([orgId, recipientUserId])
   @@map("notification")
+}
+
+// ── Identity ─────────────────────────────────────────────────────────────────
+// Credentials and sessions are platform-level, like User: the same person may work for
+// two FM companies with one password. They are the one family of tables with no
+// `tenant_isolation` policy, and the reason is structural rather than convenient — reading
+// a session is *what establishes* the tenant, so a policy keyed on the current tenant
+// could never match. The runtime role is granted nothing on them at all, which is a
+// stronger guarantee than a policy: a forgotten `where` in a request path cannot read a
+// password hash, because `cafm_app` has no privilege to read the table.
+
+/// How a user proves who they are. One row per user; absent means they cannot sign in.
+model Credential {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @unique @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// Argon2id, encoded with its own parameters so the cost can be raised without a
+  /// migration — `needsRehash` reads them back and the next sign-in upgrades the row.
+  passwordHash String
+
+  /// Consecutive failures since the last success. Reset on success.
+  failedAttempts Int       @default(0)
+  /// Set while the account is throttled. Never disclosed to the caller.
+  lockedUntil    DateTime?
+  lastSignInAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("credential")
+}
+
+enum SessionKind {
+  /// A browser, authenticated by an httpOnly cookie.
+  WEB
+  /// A handset, authenticated by a bearer token held in the platform keystore.
+  DEVICE
+}
+
+/// One signed-in session, in one tenant.
+model Session {
+  id String @id @default(uuid()) @db.Uuid
+
+  /// SHA-256 of the token, hex. The token itself is never stored, so a dump of this
+  /// table cannot be replayed. SHA-256 rather than Argon2 deliberately: the token is 256
+  /// bits of entropy from a CSPRNG, so there is nothing to brute-force, and a slow KDF
+  /// would run on every authenticated request.
+  tokenHash String @unique
+
+  userId String @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// The tenant this session acts in. Switching tenants issues a new session rather than
+  /// rewriting this one, so a stolen token can never be moved to another tenant.
+  orgId String       @db.Uuid
+  org   Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  kind SessionKind @default(WEB)
+
+  /// For DEVICE sessions: which handset, so one lost phone can be cut off on its own.
+  deviceId   String?
+  deviceName String?
+
+  createdAt  DateTime  @default(now())
+  /// Touched at most every few minutes, not every request: idle expiry does not need
+  /// per-request write amplification.
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  /// Why it ended, for the audit trail: 'signed_out', 'password_changed', 'revoked'.
+  revokedReason String?
+
+  @@index([userId, orgId])
+  @@index([expiresAt])
+  @@map("session")
 }

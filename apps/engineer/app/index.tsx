@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import type { SyncState } from '@cafm/sync';
 import type { HandsetVisit } from '@cafm/domain/handset';
+import { SessionExpired, currentIdentity, type Identity } from '../src/auth/identity';
+import { leaveHandset } from '../src/auth/handover';
 import { preferredTransport, transportName } from '../src/scanning/capability';
 import { syncEngine } from '../src/sync/client';
 import { cachedVisits } from '../src/work/mirror';
@@ -29,9 +31,14 @@ import { colour, radius, space, weight } from '../src/theme';
  *
  * It also reports what this build can scan with, which on a Zebra handset is the first
  * thing to check when a trigger does nothing.
+ *
+ * It is the gate too. There is no signed-out state of this screen: with no token in the
+ * keychain it goes straight to sign-in, and a 401 from the server — which means the
+ * session was revoked, not that the network is bad — sends it back there as well.
  */
 export default function Today() {
   const router = useRouter();
+  const [identity, setIdentity] = useState<Identity | null>(null);
   const [visits, setVisits] = useState<HandsetVisit[] | null>(null);
   const [state, setState] = useState<SyncState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,13 +53,28 @@ export default function Today() {
     }
   }, []);
 
+  // Leaving the keychain read and the mirror read in one effect keeps the signed-out case
+  // from flashing a day of visits: `identity` is null until it is known, and the screen
+  // renders nothing but the gate until then.
+  const gate = useCallback(async () => {
+    const who = await currentIdentity();
+    if (who === null) {
+      router.replace('/sign-in');
+      return false;
+    }
+    setIdentity(who);
+    return true;
+  }, [router]);
+
   // Re-read whenever this screen comes forward. Returning from a visit means the queue
   // has changed, and a count that still said "everything is sent" would be a lie the
   // engineer has no way to correct.
   useFocusEffect(
     useCallback(() => {
-      void readLocal();
-    }, [readLocal]),
+      void (async () => {
+        if (await gate()) await readLocal();
+      })();
+    }, [gate, readLocal]),
   );
 
   const sync = useCallback(async () => {
@@ -72,13 +94,30 @@ export default function Today() {
       // engineer who cannot send yesterday's paperwork still needs this morning's jobs.
       await pullWork();
     } catch (error) {
+      if (error instanceof SessionExpired) {
+        // Deliberately not wiping the mirror here: `leaveHandset` refuses while work is
+        // unsent, and a revoked session must not become a way to lose it silently. The
+        // engineer signs in again and the queue flushes.
+        setBusy(false);
+        router.replace('/sign-in');
+        return;
+      }
       failure ??= error instanceof Error ? error.message : 'Could not read your work';
     }
 
     await readLocal();
     setProblem(failure);
     setBusy(false);
-  }, [readLocal]);
+  }, [readLocal, router]);
+
+  const leave = useCallback(async () => {
+    const outcome = await leaveHandset();
+    if (outcome.ok) {
+      router.replace('/sign-in');
+    } else {
+      setProblem(outcome.message);
+    }
+  }, [router]);
 
   const pending = state?.pending ?? 0;
   const parked = state?.parked ?? 0;
@@ -194,6 +233,23 @@ export default function Today() {
           <Text style={styles.buttonLabel}>Sync now</Text>
         )}
       </Pressable>
+
+      <View style={styles.card}>
+        <Text style={styles.label}>Signed in as</Text>
+        <Text style={styles.reference}>{identity?.email ?? '—'}</Text>
+        <Text style={styles.detail}>
+          Signing out clears this handset. It is refused while anything is still waiting to
+          send.
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void leave()}
+          disabled={busy}
+          style={({ pressed }) => [styles.quiet, pressed && styles.buttonPressed]}
+        >
+          <Text style={styles.quietLabel}>Sign out</Text>
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -278,6 +334,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 48,
   },
+  // Quiet, because the accent is reserved for the action an engineer is meant to take.
+  // Signing out is not one of them.
+  quiet: {
+    borderRadius: radius.control,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colour.line,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: space.md,
+  },
+  quietLabel: { color: colour.inkMuted, fontSize: 15, fontWeight: weight.regular },
   cardPressed: { opacity: 0.9 },
   buttonPressed: { opacity: 0.85 },
   buttonLabel: { color: colour.surfaceRaised, fontSize: 16, fontWeight: weight.medium },

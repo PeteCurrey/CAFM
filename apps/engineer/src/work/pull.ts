@@ -1,5 +1,6 @@
 import type { HandsetPull, HandsetVisit } from '@cafm/domain/handset';
-import { authHeaders, baseUrl } from '../sync/config';
+import { SessionExpired, authHeaders } from '../auth/identity';
+import { baseUrl } from '../sync/config';
 import { workMirror } from './mirror';
 
 export interface PullReport {
@@ -25,13 +26,15 @@ export async function pullWork(): Promise<PullReport> {
   // incomplete — the same reason packages/domain is compiled without a DOM lib — and this
   // is a device, so the laptop would never have shown the failure.
   const url =
-    `${baseUrl().replace(/\/$/, '')}/api/sync` +
+    `${baseUrl()}/api/sync` +
     (since === null ? '' : `?since=${encodeURIComponent(since)}`);
 
   const response = await fetch(url, {
     method: 'GET',
     headers: { accept: 'application/json', ...(await authHeaders()) },
   });
+
+  if (response.status === 401) throw new SessionExpired();
 
   if (!response.ok) {
     throw new Error(`Could not read work: ${response.status}`);

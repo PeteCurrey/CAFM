@@ -1,32 +1,22 @@
 import Constants from 'expo-constants';
 
 /**
- * Where this build talks to, and who it says it is.
+ * Where this build talks to.
  *
- * Shared by the outbox and the pull so there is one answer to each question. Two
- * definitions of `deviceId` would be two devices as far as the server's storage keys are
- * concerned, and the same photo would be stored twice under different names.
+ * Who it says it is lives in `src/auth/identity.ts`, with the keychain: the device id and
+ * the session token are credentials and belong next to each other, and both needed to
+ * become asynchronous once they were read from secure storage rather than invented.
  */
-
-export function baseUrl(): string {
-  const configured = Constants.expoConfig?.extra?.['apiBaseUrl'];
-  if (typeof configured === 'string' && configured.length > 0) return configured;
-  throw new Error('apiBaseUrl is not configured in app.json under expo.extra');
-}
-
-export function deviceId(): string {
-  // Stable for the installation. Part of the storage key the server derives, so two
-  // handsets that happen to pick the same blob id still get different files.
-  return Constants.sessionId;
-}
 
 /**
- * Credentials for a request.
- *
- * Empty until the identity provider lands: the web app's dev session cookie is what the
- * server reads today. This is the single place a real bearer token will go, which is why
- * both the outbox and the pull call it rather than building their own headers.
+ * Returned without a trailing slash, so every caller can append `/api/...` directly.
+ * Trimming it here rather than at each call site is the difference between one rule and
+ * four places for someone to forget it.
  */
-export async function authHeaders(): Promise<Record<string, string>> {
-  return {};
+export function baseUrl(): string {
+  const configured = Constants.expoConfig?.extra?.['apiBaseUrl'];
+  if (typeof configured === 'string' && configured.length > 0) {
+    return configured.replace(/\/+$/, '');
+  }
+  throw new Error('apiBaseUrl is not configured in app.json under expo.extra');
 }

@@ -1,8 +1,10 @@
 import 'server-only';
 import { cache } from 'react';
 import { forbidden, unauthorized } from 'next/navigation';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import type { SessionKind } from '../../generated/prisma/enums';
 import { adminDb, withTenant, type TenantDb } from './db';
+import { resolveSession } from './auth/sessions';
 import {
   membershipHas,
   membershipHasAny,
@@ -29,11 +31,26 @@ export class AuthError extends Error {
 }
 
 export interface Session {
+  sessionId: string;
   userId: string;
   email: string;
   /** The tenant the user is currently acting in. */
   orgId: string;
+  /** Where the token came from: a browser cookie, or a handset's bearer token. */
+  kind: SessionKind;
 }
+
+/**
+ * The cookie the office application signs in with.
+ *
+ * `__Host-` is a prefix the browser enforces, not a convention: it refuses the cookie
+ * unless it is `Secure`, has no `Domain` and is pathed at `/`. That makes it impossible
+ * for anything on a sibling subdomain to write a session cookie into our origin, which is
+ * the attack a plain name leaves open. Dropped over plain HTTP, so development — which
+ * has no TLS — uses the unprefixed name and nothing else differs.
+ */
+export const SESSION_COOKIE =
+  process.env.NODE_ENV === 'production' ? '__Host-cafm_session' : 'cafm_session';
 
 export interface MembershipContext {
   membershipId: string;
@@ -50,27 +67,51 @@ export interface MembershipContext {
 /**
  * Reads the session.
  *
- * TODO(phase-1): replace with the chosen identity provider. The contract is all the rest
- * of the application depends on, so swapping the implementation touches this function
- * only. `CAFM_DEV_SESSION` is accepted in development only and is ignored in production.
+ * Two transports, one table. A browser sends the session cookie; a handset sends
+ * `Authorization: Bearer`, because a React Native app has no cookie jar worth relying on
+ * and an explicit header is what its HTTP transport already builds. Both carry the same
+ * opaque token and resolve through the same row, so there is exactly one definition of
+ * what a valid session is and one place to revoke it.
+ *
+ * The header is read first. A request that carries both is a handset talking to an origin
+ * that happens to have a stale cookie, and the credential it deliberately attached should
+ * win over one the browser attached for it.
+ *
+ * `cache` is React's per-request memo, so a page that checks a permission in six places
+ * resolves the token once. It is not a cross-request cache: a revoked session stops
+ * working on the next request, which is the entire reason these are not JWTs.
  */
 export const getSession = cache(async (): Promise<Session | null> => {
-  const jar = await cookies();
+  const token = (await bearerToken()) ?? (await cookieToken());
+  if (token === null) return null;
 
-  if (process.env.NODE_ENV !== 'production') {
-    const raw = jar.get('CAFM_DEV_SESSION')?.value;
-    if (raw) {
-      try {
-        const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
-        if (parsed?.userId && parsed?.orgId && parsed?.email) return parsed as Session;
-      } catch {
-        return null;
-      }
-    }
-  }
+  const resolved = await resolveSession(token);
+  if (resolved === null) return null;
 
-  return null;
+  return {
+    sessionId: resolved.sessionId,
+    userId: resolved.userId,
+    email: resolved.email,
+    orgId: resolved.orgId,
+    kind: resolved.kind,
+  };
 });
+
+async function bearerToken(): Promise<string | null> {
+  const header = (await headers()).get('authorization');
+  if (header === null) return null;
+
+  const [scheme, ...rest] = header.split(' ');
+  if (scheme?.toLowerCase() !== 'bearer') return null;
+
+  const token = rest.join(' ').trim();
+  return token.length > 0 ? token : null;
+}
+
+async function cookieToken(): Promise<string | null> {
+  const value = (await cookies()).get(SESSION_COOKIE)?.value;
+  return value !== undefined && value.length > 0 ? value : null;
+}
 
 /**
  * Resolve the caller's membership in the tenant they are acting in.

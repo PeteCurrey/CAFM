@@ -4,7 +4,8 @@ import {
   SyncEngine,
   type SyncState,
 } from '@cafm/sync';
-import { authHeaders, baseUrl, deviceId } from './config';
+import { authHeaders, deviceId } from '../auth/identity';
+import { baseUrl } from './config';
 import { database } from './database';
 import { reactNativeFileSender } from './files';
 
@@ -27,7 +28,7 @@ export async function syncEngine(): Promise<SyncEngine> {
       storage,
       transport: new HttpSyncTransport({
         baseUrl: baseUrl(),
-        deviceId: deviceId(),
+        deviceId: await deviceId(),
         fetch: (url, init) => fetch(url, init),
         files: reactNativeFileSender,
         headers: authHeaders,

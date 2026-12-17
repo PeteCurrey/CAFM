@@ -59,8 +59,9 @@ Apply migrations and seed:
 npm run db:migrate && npm run db:seed
 ```
 
-The seed prints a development sign-in value. Set it as the `CAFM_DEV_SESSION` cookie to act
-as the EntireFM owner. It is accepted in development only.
+The seed gives every seeded account the same password and prints it, with the addresses,
+when it finishes. Sign in at `/sign-in` — `pete@entirefm.co.uk` is the EntireFM owner, and
+`dave@entirefm.co.uk` is an engineer with a day's work on the handset.
 
 ```bash
 npm run dev
@@ -70,6 +71,13 @@ npm run dev
 
 ```bash
 npm test
+```
+
+Postgres does not always come up on its own in a fresh container. If the integration tests
+fail with opaque Prisma errors, start it first:
+
+```bash
+pg_ctlcluster 16 main start
 ```
 
 `tests/domain` is pure and runs anywhere. `tests/integration` needs `cafm_test` and proves

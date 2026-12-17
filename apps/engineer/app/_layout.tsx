@@ -17,6 +17,8 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="index" options={{ title: 'Today' }} />
+        {/* No header: there is nothing to go back to from a sign-in screen. */}
+        <Stack.Screen name="sign-in" options={{ headerShown: false }} />
       </Stack>
     </SafeAreaProvider>
   );

@@ -17,6 +17,11 @@ These are the rules that are expensive to retrofit. Break one and the review sto
 3. **Authentication is not authorisation.** `if (!session) return 401` is never sufficient.
    Name the permission. New capability → add a `Permission` in `src/server/permissions.ts`
    and grant it per role, rather than widening an existing one.
+   Authentication itself is `src/server/auth/`: an opaque token, stored as a SHA-256, read
+   back on every request so that revocation is immediate. Never a JWT — see
+   `docs/decisions/0007-sessions-are-rows-not-tokens.md`. `credential` and `session` are
+   the two tables the runtime role is granted *nothing* on, not even SELECT, because a
+   policy cannot protect the lookup that establishes the tenant.
 4. **Money is `Decimal(12,2)`.** Never `Float`, never a JS number. Use `src/domain/money.ts`;
    round once per line, half-up, before VAT. `net + vat === gross` must hold exactly.
 5. **Work is Job → Visit → Task → Evidence.** A job is the commercial unit; a visit is one
@@ -65,12 +70,14 @@ apps/web/prisma/schema.prisma   the domain model; read this first
 apps/web/prisma/migrations/     includes the hand-written row-level-security migration
 apps/web/src/server/db.ts       adminDb (bypasses RLS) and withTenant (does not)
 apps/web/src/server/auth.ts     the authorisation boundary — the only way in
+apps/web/src/server/auth/       who you are: passwords, sessions, signing in
 apps/web/src/server/audit.ts    append-only audit events
 apps/web/src/server/references.ts  reference numbers, from a counter not count(*)
 apps/web/src/server/services/   jobs, visits, tasks, forms, evidence, SLA, scan resolution
 apps/web/src/server/sync/       what a handset may push, and applying it exactly once
 apps/web/src/server/storage/    where evidence bytes live; the key is ours, never theirs
 apps/web/src/app/api/sync/      POST /api/sync and /api/sync/uploads, for the engineer app
+apps/web/src/app/api/auth/device/  where a handset gets its bearer token
 apps/web/src/server/queries/    read models for the office; DTOs, never Prisma rows
 apps/web/src/server/queries/handset.ts  what a handset may read, and its scope
 apps/web/src/app/(app)/         the office screens, server-rendered
@@ -93,6 +100,7 @@ apps/engineer/app/              the handset screens (expo-router)
 apps/engineer/app/visit/[id].tsx  one attendance: tasks, plant, and the buttons
 apps/engineer/src/sync/         the SQLite queue, the HTTP transport and the file sender
 apps/engineer/src/work/         the pull, the mirror, and what an engineer can record
+apps/engineer/src/auth/         the keychain: device id, session token, handover
 apps/engineer/src/scanning/     which transports this build actually has
 apps/engineer/src/theme.ts      generated from the web tokens — edit globals.css, not this
 ```
@@ -156,6 +164,20 @@ goes for **`Alert.prompt`**, whose body is wrapped in `if (Platform.OS === 'ios'
 else: on Android it is a function that exists, accepts the call and does nothing. Anything
 that must work on both platforms is built in the app.
 
+Identity is two files on each side and a single seam between them. On the server,
+`signIn` in `src/server/auth/sign-in.ts` is the only thing that checks a password: a
+second factor, or an external identity provider, is a change inside it and leaves the
+session table — and therefore revocation, audit and tenant pinning — untouched. Every
+rejection it returns is the same shape on purpose, and an unknown address still pays for
+a full Argon2 verification, so do not add a branch that answers one case faster or more
+specifically than another. On the device, the token and the installation's `deviceId`
+live in `expo-secure-store` and nowhere else — never `AsyncStorage`, never the SQLite
+database the outbox uses. A handset never hashes a password; it sends one over TLS.
+
+`npm run db:seed` gives every seeded account the same password and prints it at the end.
+There is no development sign-in bypass: the old `CAFM_DEV_SESSION` cookie is gone and
+must not come back.
+
 `apps/engineer` is bundled, not run, in CI and in a sandbox: verify it with
 
 ```bash
@@ -192,7 +214,11 @@ DATABASE_URL="postgresql://cafm:cafm@127.0.0.1:5432/cafm_test?schema=public" npx
 This project runs **Next 16.5** and **Prisma 7.10**, both of which changed APIs recently.
 
 - Next 16: `middleware.ts` is now **`proxy.ts`** with an exported `proxy` function, Node
-  runtime only. Turbopack is the default for `dev` and `build`. `params`, `searchParams`,
+  runtime only. With `app` under `src/`, it must be **`src/proxy.ts`**: a `proxy.ts` beside
+  `package.json` is silently never loaded. This project has none on purpose — the signed-out
+  redirect is in `src/app/(app)/layout.tsx`, where it can see the real session rather than
+  guess from a cookie's presence, and where it cannot catch `/api/*` requests that
+  authenticate with a bearer token instead. Turbopack is the default for `dev` and `build`. `params`, `searchParams`,
   `cookies()` and `headers()` are **async**. Read
   `node_modules/next/dist/docs/` — the installed version ships its own docs, and
   `llms.txt` there is the index. Use it instead of recalling the API.

@@ -45,14 +45,23 @@ export function FormBanner({ state }: { state: { ok: boolean; error?: string } |
   );
 }
 
-export function SubmitButton({ pending, label }: { pending: boolean; label: string }) {
+export function SubmitButton({
+  pending,
+  label,
+  pendingLabel = 'Saving…',
+}: {
+  pending: boolean;
+  label: string;
+  /** What the button says while the action runs. Most forms save; some do not. */
+  pendingLabel?: string;
+}) {
   return (
     <button
       type="submit"
       disabled={pending}
       className="self-start rounded-full bg-[var(--color-accent)] px-6 py-2.5 text-sm text-white transition-opacity disabled:opacity-50"
     >
-      {pending ? 'Saving…' : label}
+      {pending ? pendingLabel : label}
     </button>
   );
 }
