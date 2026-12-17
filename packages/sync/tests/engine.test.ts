@@ -393,3 +393,28 @@ describe('two flushes at once', () => {
     expect(a).toEqual(b);
   });
 });
+
+describe('reading what is queued', () => {
+  it('returns one stream in send order, and nothing from another', async () => {
+    const { engine: sync } = engine(new FakeServer());
+    await sync.enqueue(mutation('m1', 'job-1', 'visit.travel'));
+    await sync.enqueue(mutation('m2', 'job-1', 'visit.arrive'));
+    await sync.enqueue(mutation('m3', 'job-2', 'visit.arrive'));
+
+    const queued = await sync.queued('job-1');
+    expect(queued.map((entry) => entry.entry.id)).toEqual(['m1', 'm2']);
+  });
+
+  it('is empty for a stream with nothing in it', async () => {
+    const { engine: sync } = engine(new FakeServer());
+    expect(await sync.queued('job-9')).toEqual([]);
+  });
+
+  it('stops reporting an entry once it has been delivered', async () => {
+    const { engine: sync } = engine(new FakeServer());
+    await sync.enqueue(mutation('m1', 'job-1', 'visit.arrive'));
+    await sync.flush();
+
+    expect(await sync.queued('job-1')).toEqual([]);
+  });
+});

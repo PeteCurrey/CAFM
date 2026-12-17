@@ -137,6 +137,21 @@ export class SyncEngine {
   }
 
   /**
+   * Everything still queued for one stream, in the order it will be sent.
+   *
+   * For a screen that has to show work the server has not heard about yet: the mirrored
+   * record is the office's truth, and these are the changes layered over it. Returned
+   * rather than applied, because what an intent means is the domain's business and this
+   * package has no opinion about jobs.
+   */
+  async queued(stream: string): Promise<readonly StoredEntry[]> {
+    const records = await this.#storage.pending();
+    return records
+      .filter((record) => record.entry.stream === stream)
+      .sort((a, b) => a.sequence - b.sequence);
+  }
+
+  /**
    * Try to deliver everything that is due.
    *
    * Overlapping calls join the pass already running rather than starting a second one,

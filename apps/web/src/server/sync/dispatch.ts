@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { SyncSession } from '../auth';
 import { DomainError } from '../services/jobs';
-import { SYNC_HANDLERS } from './handlers';
+import { handlerFor } from './handlers';
 
 /** One entry as the handset sends it. */
 export const incomingMutation = z.object({
@@ -72,7 +72,7 @@ export async function applyMutation(
   incoming: IncomingMutation,
   deviceId: string | null,
 ): Promise<MutationResult> {
-  const handler = SYNC_HANDLERS[incoming.name];
+  const handler = handlerFor(incoming.name);
   if (!handler) {
     return {
       id: incoming.id,

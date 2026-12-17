@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SyncEngine, MemorySyncStorage } from '@cafm/sync';
 import type { Mutation, SendOutcome, SyncTransport, Upload } from '@cafm/sync';
 import { membershipHas, type Permission } from '@cafm/domain/permissions';
+import { applyIntents } from '@cafm/domain/handset-intent';
+import type { HandsetVisit } from '@cafm/domain/handset';
+import { pullAssignedWork } from '../../src/server/queries/handset';
 import { adminDb, withTenant } from '../../src/server/db';
 import type { RequestContext, SyncSession } from '../../src/server/auth';
 import { createJob } from '../../src/server/services/jobs';
@@ -415,5 +418,112 @@ describe('a full job done offline, then synced for real', () => {
     expect(await adminDb.task.count({ where: { orgId: ORG, status: 'COMPLETED' } })).toBe(0);
     expect(await adminDb.syncMutation.count({ where: { orgId: ORG } })).toBe(0);
     expect(disk.size).toBe(2);
+  });
+});
+
+/**
+ * What the engineer saw while offline, against what the office ended up with.
+ *
+ * The handset renders a mirrored visit with its unsent queue laid over it, so the overlay
+ * is a second implementation of what each mutation means. If the two disagree, an engineer
+ * reads one story on the phone and the client reads another on the certificate — and the
+ * disagreement would never surface in a test of either side alone.
+ *
+ * So: take one mutation sequence, apply it both ways, and require the same answer.
+ */
+describe('what the screen promised and what the server recorded', () => {
+  const AT = new Date('2026-12-16T12:00:00Z');
+
+  const visible = (visit: HandsetVisit) => ({
+    status: visit.status,
+    travelStartedAt: visit.travelStartedAt,
+    arrivedAt: visit.arrivedAt,
+    departedAt: visit.departedAt,
+    outcome: visit.outcome,
+    outcomeNotes: visit.outcomeNotes,
+    recommendation: visit.recommendation,
+    tasks: visit.tasks.map((task) => ({
+      id: task.id,
+      status: task.status,
+      completedAt: task.completedAt,
+      skippedReason: task.skippedReason,
+    })),
+  });
+
+  const pull = () =>
+    withTenant(ORG, (db) => pullAssignedWork(db, engineerCtx, { now: AT }));
+
+  const mirrored = async (): Promise<HandsetVisit> => {
+    const result = await pull();
+    const visit = result.visits.find((candidate) => candidate.id === fixture.visitId);
+    if (!visit) throw new Error('the engineer cannot see their own visit');
+    return visit;
+  };
+
+  it('agrees once the queue has drained', async () => {
+    const before = await mirrored();
+    const work = aFullJobsWork();
+    const intents = work
+      .filter((entry): entry is Mutation => entry.type === 'mutation')
+      .map((entry) => ({
+        name: entry.name,
+        payload: entry.payload,
+        occurredAt: entry.occurredAt,
+      }));
+
+    // What the handset showed in the plant room, with nothing sent.
+    const promised = applyIntents(before, intents);
+    expect(promised.status).toBe('COMPLETED');
+
+    // Now actually send it.
+    const transport = new ServerTransport(sessionFor(engineerCtx), await freshStore());
+    const app = new SyncEngine({
+      storage: new MemorySyncStorage(),
+      transport,
+      now: clock().now,
+    });
+    for (const entry of work) await app.enqueue(entry);
+    await app.flush();
+
+    const recorded = await mirrored();
+
+    expect(visible(promised)).toEqual(visible(recorded));
+  });
+
+  it('agrees about a task that could not be done', async () => {
+    const before = await mirrored();
+    const stream = fixture.jobId;
+    const work: Mutation[] = [
+      {
+        type: 'mutation', id: 's-01', stream, name: 'visit.arrive',
+        occurredAt: '2026-12-16T08:47:00.000Z',
+        payload: { visitId: fixture.visitId },
+      },
+      {
+        type: 'mutation', id: 's-02', stream, name: 'task.skip',
+        occurredAt: '2026-12-16T09:05:00.000Z',
+        payload: { taskId: fixture.taskOneId, reason: 'No access' },
+      },
+    ];
+
+    const promised = applyIntents(
+      before,
+      work.map((entry) => ({
+        name: entry.name,
+        payload: entry.payload,
+        occurredAt: entry.occurredAt,
+      })),
+    );
+
+    const transport = new ServerTransport(sessionFor(engineerCtx), await freshStore());
+    const app = new SyncEngine({
+      storage: new MemorySyncStorage(),
+      transport,
+      now: clock().now,
+    });
+    for (const entry of work) await app.enqueue(entry);
+    await app.flush();
+
+    expect(visible(promised)).toEqual(visible(await mirrored()));
   });
 });

@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import type { HandsetMutationName } from '@cafm/domain/handset-intent';
 import type { Permission } from '@cafm/domain/permissions';
 import { EvidenceKind, VisitOutcome } from '../../../generated/prisma/enums';
 import type { TenantDb } from '../db';
@@ -54,7 +55,16 @@ function handler<S extends z.ZodType>(
   };
 }
 
-export const SYNC_HANDLERS: Readonly<Record<string, SyncHandler>> = {
+/**
+ * Every mutation a handset may send.
+ *
+ * Keyed by `HandsetMutationName` rather than by `string`, so the vocabulary the device
+ * compiles and the one the server implements cannot drift apart: adding a name to the
+ * contract without a handler fails to compile here, and a handler for a name the contract
+ * does not carry fails too. The device would otherwise discover the mismatch by having a
+ * morning's work rejected as `unknown_mutation`.
+ */
+export const SYNC_HANDLERS: Readonly<Record<HandsetMutationName, SyncHandler>> = {
   'visit.travel': handler(
     'visit.complete',
     z.object({ visitId: uuid }),
@@ -189,3 +199,16 @@ export const SYNC_HANDLERS: Readonly<Record<string, SyncHandler>> = {
       }),
   ),
 };
+
+/**
+ * The handler for a name a device sent, or `undefined`.
+ *
+ * `Object.hasOwn` rather than a bare index: the name arrives from a handset, and
+ * `__proto__` or `constructor` would otherwise resolve to something that is not a handler
+ * at all and is not ours. The caller turns `undefined` into a rejection the device can
+ * read.
+ */
+export function handlerFor(name: string): SyncHandler | undefined {
+  if (!Object.hasOwn(SYNC_HANDLERS, name)) return undefined;
+  return SYNC_HANDLERS[name as HandsetMutationName];
+}

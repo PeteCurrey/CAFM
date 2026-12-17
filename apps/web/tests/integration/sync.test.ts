@@ -156,6 +156,24 @@ describe('applying one mutation', () => {
     expect(await adminDb.syncMutation.count({ where: { orgId: ORG } })).toBe(0);
   });
 
+  it.each(['__proto__', 'constructor', 'toString'])(
+    'refuses %s, which a bare index would have resolved to something inherited',
+    async (name) => {
+      // Looked up with `Object.hasOwn`, so these are names rather than reachable members.
+      // A bare index returns a truthy non-handler, and the dispatcher would treat the
+      // resulting crash as a retryable failure: the entry would sit at the head of the
+      // stream retrying for ever, blocking every mutation behind it.
+      const result = await applyMutation(
+        sessionFor(engineerCtx),
+        m('mut-1', name, { visitId: fixture.visitId }),
+        null,
+      );
+
+      expect(result).toMatchObject({ status: 'rejected', code: 'unknown_mutation' });
+      expect(await adminDb.syncMutation.count({ where: { orgId: ORG } })).toBe(0);
+    },
+  );
+
   it('refuses a payload that is not what the mutation expects', async () => {
     const result = await applyMutation(
       sessionFor(engineerCtx),

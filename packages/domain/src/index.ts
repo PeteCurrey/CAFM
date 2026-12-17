@@ -12,3 +12,4 @@ export * from './costing';
 export * from './permissions';
 export * from './scanning';
 export * from './handset';
+export * from './handset-intent';

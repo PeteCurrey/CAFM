@@ -11,7 +11,8 @@
     "./costing": "./src/costing.ts",
     "./permissions": "./src/permissions.ts",
     "./scanning": "./src/scanning.ts",
-    "./handset": "./src/handset.ts"
+    "./handset": "./src/handset.ts",
+    "./handset-intent": "./src/handset-intent.ts"
   },
   "dependencies": {
     "date-fns-tz": "^3.2.0",
