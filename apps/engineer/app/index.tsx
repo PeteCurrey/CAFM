@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   Pressable,
@@ -30,6 +31,7 @@ import { colour, radius, space, weight } from '../src/theme';
  * thing to check when a trigger does nothing.
  */
 export default function Today() {
+  const router = useRouter();
   const [visits, setVisits] = useState<HandsetVisit[] | null>(null);
   const [state, setState] = useState<SyncState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,13 +46,14 @@ export default function Today() {
     }
   }, []);
 
-  useEffect(() => {
-    // The state lands after a disk round-trip rather than during render, so this is not
-    // the synchronous cascade the rule exists to catch. Suspense with a cached promise
-    // would be the alternative, and it is more machinery than one screen earns.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void readLocal();
-  }, [readLocal]);
+  // Re-read whenever this screen comes forward. Returning from a visit means the queue
+  // has changed, and a count that still said "everything is sent" would be a lie the
+  // engineer has no way to correct.
+  useFocusEffect(
+    useCallback(() => {
+      void readLocal();
+    }, [readLocal]),
+  );
 
   const sync = useCallback(async () => {
     setBusy(true);
@@ -137,7 +140,12 @@ export default function Today() {
       ) : null}
 
       {visits?.map((visit) => (
-        <View key={visit.id} style={styles.card}>
+        <Pressable
+          key={visit.id}
+          accessibilityRole="button"
+          onPress={() => router.push(`/visit/${visit.id}`)}
+          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+        >
           <View style={styles.row}>
             <Text style={styles.reference}>{visit.job.reference}</Text>
             <Text style={styles.when}>{plannedFor(visit)}</Text>
@@ -152,10 +160,7 @@ export default function Today() {
               {outstanding(visit)} of {visit.tasks.length} tasks outstanding
             </Text>
           ) : null}
-          {visit.site.accessNotes ? (
-            <Text style={styles.access}>{visit.site.accessNotes}</Text>
-          ) : null}
-        </View>
+        </Pressable>
       ))}
 
       <View style={styles.card}>
@@ -263,7 +268,6 @@ const styles = StyleSheet.create({
   reference: { color: colour.accent, fontSize: 15, fontWeight: weight.regular },
   when: { color: colour.inkMuted, fontSize: 14, fontWeight: weight.regular },
   detail: { color: colour.inkMuted, fontSize: 14, fontWeight: weight.light },
-  access: { color: colour.ink, fontSize: 14, fontWeight: weight.light },
   parked: { color: colour.atRisk, fontSize: 14, fontWeight: weight.regular },
   rejection: { color: colour.breached, fontSize: 14, fontWeight: weight.regular },
   button: {
@@ -274,6 +278,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 48,
   },
+  cardPressed: { opacity: 0.9 },
   buttonPressed: { opacity: 0.85 },
   buttonLabel: { color: colour.surfaceRaised, fontSize: 16, fontWeight: weight.medium },
 });

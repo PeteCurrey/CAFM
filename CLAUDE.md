@@ -87,10 +87,12 @@ packages/sync/src/engine.ts       the offline outbox: ordered streams, backoff, 
 packages/sync/src/types.ts        the storage and transport seams the app implements
 packages/sync/src/mirror.ts       the local mirror of records the server owns
 packages/domain/src/handset.ts    the handset wire contract, compiled by both ends
+packages/domain/src/handset-intent.ts  unsent work, laid over a mirrored visit
 packages/sync/tests/offline-job.test.ts  the Phase 2 exit criterion, as a test
 apps/engineer/app/              the handset screens (expo-router)
+apps/engineer/app/visit/[id].tsx  one attendance: tasks, plant, and the buttons
 apps/engineer/src/sync/         the SQLite queue, the HTTP transport and the file sender
-apps/engineer/src/work/         the pull, and the mirror the screens read from
+apps/engineer/src/work/         the pull, the mirror, and what an engineer can record
 apps/engineer/src/scanning/     which transports this build actually has
 apps/engineer/src/theme.ts      generated from the web tokens — edit globals.css, not this
 ```
@@ -133,9 +135,26 @@ mirror the schema's as string unions, and Prisma's own enum types are assigned i
 adding a value to the schema and forgetting the handset fails `npm run typecheck`. Writing a
 fresh interface in the query module instead would throw that guard away.
 
+A handset screen shows the mirrored record with **unsent work laid over it**, via
+`applyIntents`. Never write an engineer's action back into the mirror: a pull replaces
+mirrored records wholesale, so a local edit is erased the moment the device regains signal
+while the push is still queued, and the engineer watches their arrival disappear. Intent
+lives in the outbox, which a pull never touches, and stops being applied when the entry is
+delivered — the overlay is self-cancelling, with nothing to reconcile.
+
+That overlay is a second implementation of what each mutation means, so it can disagree
+with the services. `tests/integration/offline-to-server.test.ts` runs one mutation sequence
+through both paths and requires the same answer; it is the only thing that catches an
+engineer reading one story on the phone while the client reads another on the certificate.
+It has already caught one: `completedAt` is *settled*-at, and `skipTask` stamps it on a
+skip too.
+
 `apps/engineer` is React Native, so **`URL` is off-limits there too**, for the same reason
 `packages/domain` is compiled without a DOM lib: `searchParams` is incomplete. Build query
-strings by hand. Nothing in the tsconfig catches this one — only a device would.
+strings by hand. Nothing in the tsconfig catches this one — only a device would. The same
+goes for **`Alert.prompt`**, whose body is wrapped in `if (Platform.OS === 'ios')` with no
+else: on Android it is a function that exists, accepts the call and does nothing. Anything
+that must work on both platforms is built in the app.
 
 `apps/engineer` is bundled, not run, in CI and in a sandbox: verify it with
 
