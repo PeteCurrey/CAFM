@@ -34,6 +34,8 @@ let fixture: {
   otherOrgVisitId: string;
   assetId: string;
   identifierId: string;
+  taskId: string;
+  todayJobId: string;
 };
 
 async function seed() {
@@ -133,7 +135,7 @@ async function seed() {
 
   const todayJob = await makeJob(ORG, client.id, site.id, { assetId: asset.id });
   const today = await makeVisit(ORG, todayJob.id, { userId: daveUser.id });
-  await adminDb.task.create({
+  const task = await adminDb.task.create({
     data: {
       orgId: ORG, jobId: todayJob.id, visitId: today.id, assetId: asset.id,
       sequence: 1, title: 'Test zone 4 devices', instructions: 'Per BS 5839-1.',
@@ -193,10 +195,30 @@ async function seed() {
     cancelledVisitId: cancelled.id, unscheduledVisitId: unscheduled.id,
     otherOrgVisitId: rivalVisit.id,
     assetId: asset.id, identifierId: identifier.id,
+    taskId: task.id, todayJobId: todayJob.id,
   };
 }
 
 const run = <T>(fn: (db: TenantDb) => Promise<T>) => withTenant(ORG, fn);
+
+/** A photograph as the upload endpoint and `attachEvidence` would have left it. */
+let photographs = 0;
+async function addPhoto(where: { visitId?: string; taskId?: string }): Promise<void> {
+  photographs += 1;
+  await adminDb.evidence.create({
+    data: {
+      orgId: ORG,
+      kind: 'PHOTO',
+      storageKey: `evidence/${ORG}/handset-test-${photographs}.jpg`,
+      filename: `handset-test-${photographs}.jpg`,
+      mimeType: 'image/jpeg',
+      sizeBytes: 1_024,
+      jobId: fixture.todayJobId,
+      ...(where.visitId === undefined ? {} : { visitId: where.visitId }),
+      ...(where.taskId === undefined ? {} : { taskId: where.taskId }),
+    },
+  });
+}
 
 /**
  * The database's clock, not this process's.
@@ -334,6 +356,28 @@ describe('pulling only what changed', () => {
     expect(second.visits[0]?.assets[0]?.identifiers[0]?.normalisedValue).toBe('AHU-01-NEW');
   });
 
+  it('re-sends a visit when a photograph was filed against it', async () => {
+    // Evidence is append-only and has no `updatedAt`, so nothing on the visit, the job or
+    // the task moves when a photograph lands. Without the `createdAt` clause the count
+    // would be right on a first pull and frozen from then on — the engineer would watch
+    // "3 on file" never change and conclude their uploads had stopped.
+    const mark = await dbNow();
+    await addPhoto({ visitId: fixture.todayVisitId });
+
+    const second = await pull(mark);
+    expect(second.visits.map((visit) => visit.id)).toEqual([fixture.todayVisitId]);
+    expect(second.visits[0]?.evidenceCount).toBe(1);
+  });
+
+  it('re-sends a visit when a photograph was filed against one of its tasks', async () => {
+    const mark = await dbNow();
+    await addPhoto({ taskId: fixture.taskId });
+
+    const second = await pull(mark);
+    expect(second.visits.map((visit) => visit.id)).toEqual([fixture.todayVisitId]);
+    expect(second.visits[0]?.tasks[0]?.evidenceCount).toBe(1);
+  });
+
   it('re-sends a visit when only its job changed', async () => {
     const mark = await dbNow();
     await adminDb.job.updateMany({
@@ -374,6 +418,20 @@ describe('what a visit carries', () => {
     expect(visit?.tasks).toHaveLength(1);
     expect(visit?.tasks[0]?.title).toBe('Test zone 4 devices');
     expect(visit?.tasks[0]?.instructions).toBe('Per BS 5839-1.');
+  });
+
+  it('counts the evidence the office holds, rather than sending the files', async () => {
+    await addPhoto({ visitId: fixture.todayVisitId });
+    await addPhoto({ visitId: fixture.todayVisitId, taskId: fixture.taskId });
+
+    const result = await pull();
+    const visit = result.visits.find((candidate) => candidate.id === fixture.todayVisitId);
+
+    expect(visit?.evidenceCount).toBe(2);
+    expect(visit?.tasks[0]?.evidenceCount).toBe(1);
+
+    // A count, and nothing that would let a lost handset reach the bytes.
+    expect(JSON.stringify(result)).not.toContain('evidence/');
   });
 
   it('carries nothing commercial', async () => {

@@ -33,6 +33,7 @@ export const PERMISSIONS = [
   'invoice.approve',
   'purchase.write',
   'compliance.read',
+  'evidence.read',
   'certificate.read',
   'certificate.issue',
   'report.financial',
@@ -57,13 +58,16 @@ export type Role =
 const OPERATIONS: Permission[] = [
   'client.read', 'site.read', 'site.write', 'asset.read', 'asset.write',
   'contract.read', 'job.read', 'job.write', 'job.dispatch', 'quote.read', 'quote.write',
-  'compliance.read', 'certificate.read', 'report.operational', 'ai.assist', 'ai.act',
+  'compliance.read', 'evidence.read', 'certificate.read', 'report.operational',
+  'ai.assist', 'ai.act',
 ];
 
 const FINANCE: Permission[] = [
   'client.read', 'client.write', 'site.read', 'contract.read', 'contract.write',
   'job.read', 'quote.read', 'quote.write', 'quote.approve', 'cost.read',
   'invoice.read', 'invoice.write', 'invoice.approve', 'purchase.write',
+  // A disputed invoice is argued with photographs, so finance can see them.
+  'evidence.read',
   'report.financial', 'report.operational', 'ai.assist',
 ];
 
@@ -83,23 +87,26 @@ const ADMIN: Permission[] = [
 const ENGINEER: Permission[] = [
   'job.read.assigned', 'visit.read.assigned', 'visit.complete', 'sync.push', 'sync.pull',
   'site.read', 'asset.read', 'asset.write', 'certificate.issue', 'certificate.read',
-  'compliance.read', 'ai.assist',
+  'compliance.read', 'evidence.read', 'ai.assist',
 ];
 
 const SUBCONTRACTOR: Permission[] = [
   'job.read.assigned', 'visit.read.assigned', 'visit.complete', 'asset.read',
-  'sync.push', 'sync.pull',
+  'evidence.read', 'sync.push', 'sync.pull',
 ];
 
 /** Client-side users: their own estate, their own compliance evidence, nothing of ours. */
 const CLIENT: Permission[] = [
   'site.read', 'asset.read', 'job.read', 'compliance.read', 'certificate.read',
+  // The photographs of their own estate, narrowed to their own jobs by
+  // `visibilityFilter`. Evidence is most of what a client is paying for.
+  'evidence.read',
   'quote.read', 'invoice.read',
 ];
 
 const AUDITOR: Permission[] = [
   'client.read', 'site.read', 'asset.read', 'contract.read', 'job.read',
-  'compliance.read', 'certificate.read', 'cost.read', 'invoice.read',
+  'compliance.read', 'evidence.read', 'certificate.read', 'cost.read', 'invoice.read',
   'report.financial', 'report.operational', 'audit.read',
 ];
 

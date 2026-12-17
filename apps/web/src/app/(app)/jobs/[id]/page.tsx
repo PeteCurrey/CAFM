@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { canAny, requirePage, requirePageAny } from '../../../../server/auth';
+import { getJobEvidence } from '../../../../server/queries/evidence';
 import { getJobDetail } from '../../../../server/queries/jobs';
 import { getOrgSummary } from '../../../../server/queries/org';
 import { loadBoard } from '../../../../server/queries/schedule';
@@ -14,6 +15,7 @@ import {
   PriorityControl,
   ScheduleVisitControl,
 } from './job-actions';
+import { EvidenceGrid } from '../../../../components/evidence';
 import { CLOCK_STOP_LABEL } from '../../../../lib/vocabulary';
 
 export const dynamic = 'force-dynamic';
@@ -53,6 +55,13 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   // `getJobDetail` returns null both for a job that does not exist and for one this
   // membership may not see. Both are a 404: whether a record exists is itself information.
   if (!job) notFound();
+
+  // A separate read behind its own permission, rather than a join onto the job: a role
+  // that may see a job does not automatically get the photographs of what was inside the
+  // plant room, and `requirePage` would 403 the whole page for a role that lacks it.
+  const evidence = (await canAny(['evidence.read']))
+    ? await requirePage('evidence.read', (db, ctx) => getJobEvidence(db, ctx, id))
+    : [];
 
   const canDispatch = await canAny(['job.dispatch']);
   const canWrite = await canAny(['job.write']);
@@ -189,6 +198,15 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
               </ol>
             )}
           </section>
+
+          {evidence.length > 0 ? (
+            <section>
+              <h2 className="label mb-3 block">
+                Evidence · {evidence.length}
+              </h2>
+              <EvidenceGrid items={evidence} timezone={tz} />
+            </section>
+          ) : null}
 
           {job.activity.length > 0 ? (
             <section>

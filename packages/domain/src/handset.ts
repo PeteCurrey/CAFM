@@ -109,6 +109,8 @@ export interface HandsetTask {
   requiredSkillName: string | null;
   completedAt: string | null;
   skippedReason: string | null;
+  /** Photographs the office already holds against this task. */
+  evidenceCount: number;
 }
 
 export interface HandsetJob {
@@ -161,6 +163,20 @@ export interface HandsetVisit {
   tasks: HandsetTask[];
   /** Every asset this visit touches, from the job and from its tasks, de-duplicated. */
   assets: HandsetAsset[];
+  /**
+   * Evidence the office already holds against this visit.
+   *
+   * A count and not the files. The handset shows it beside what is still in the outbox,
+   * so an engineer can see that four photographs are on file and one is still going —
+   * without which a photograph appears to vanish the moment it is delivered. Sending the
+   * images back down would double the traffic to tell a device something it already knew
+   * when it took them.
+   *
+   * Counts rows whose `visitId` is this visit, which is every photograph a handset takes
+   * here: the device sends the visit on a task photograph too. Evidence filed against a
+   * task alone, from the office, is in `HandsetTask.evidenceCount` and not in this.
+   */
+  evidenceCount: number;
 }
 
 export interface HandsetPull {

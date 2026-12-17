@@ -13,6 +13,7 @@ import type { SyncState } from '@cafm/sync';
 import type { HandsetVisit } from '@cafm/domain/handset';
 import { SessionExpired, currentIdentity, type Identity } from '../src/auth/identity';
 import { leaveHandset } from '../src/auth/handover';
+import { prunePhotos } from '../src/work/evidence';
 import { preferredTransport, transportName } from '../src/scanning/capability';
 import { syncEngine } from '../src/sync/client';
 import { cachedVisits } from '../src/work/mirror';
@@ -103,6 +104,16 @@ export default function Today() {
         return;
       }
       failure ??= error instanceof Error ? error.message : 'Could not read your work';
+    }
+
+    // After the flush, not before: a photograph whose upload entry has just gone is a
+    // photograph the office has, and its copy on this handset is now dead weight on a
+    // device that will be asked for another fortnight of them.
+    try {
+      await prunePhotos();
+    } catch {
+      // Disk housekeeping is never worth failing a sync over, and the engineer has
+      // nothing to do about it. The files are tried again on the next sync.
     }
 
     await readLocal();

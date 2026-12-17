@@ -128,8 +128,11 @@ export async function pullAssignedWork(
         include: {
           requiredSkill: { select: { name: true } },
           asset: { include: { identifiers: { where: { archivedAt: null } } } },
+          _count: { select: { evidence: true } },
         },
       },
+      // A count, never the files. See `HandsetVisit.evidenceCount`.
+      _count: { select: { evidence: true } },
     },
   });
 
@@ -195,6 +198,12 @@ function changedSince(since: Date): Prisma.VisitWhereInput {
     OR: [changed, { identifiers: { some: { updatedAt: { gte: since } } } }],
   };
 
+  // Evidence is append-only and carries no `updatedAt`, so a photograph arriving is a
+  // `createdAt` and nothing else. Without these two clauses the counts would be correct
+  // on a first pull and then frozen, which is worse than not sending them: an engineer
+  // would see "3 on file" for the rest of the week and conclude the uploads had stopped.
+  const evidenceAdded = { evidence: { some: { createdAt: { gte: since } } } };
+
   return {
     OR: [
       changed,
@@ -203,6 +212,8 @@ function changedSince(since: Date): Prisma.VisitWhereInput {
       { job: { asset: assetChanged } },
       { tasks: { some: changed } },
       { tasks: { some: { asset: assetChanged } } },
+      evidenceAdded,
+      { tasks: { some: evidenceAdded } },
     ],
   };
 }
@@ -255,7 +266,9 @@ function toVisit(row: {
     skippedReason: string | null;
     requiredSkill: { name: string } | null;
     asset: AssetRow | null;
+    _count: { evidence: number };
   }[];
+  _count: { evidence: number };
 }): HandsetVisit {
   const assets = new Map<string, HandsetAsset>();
   for (const asset of [row.job.asset, ...row.tasks.map((task) => task.asset)]) {
@@ -308,8 +321,10 @@ function toVisit(row: {
       requiredSkillName: task.requiredSkill?.name ?? null,
       completedAt: iso(task.completedAt),
       skippedReason: task.skippedReason,
+      evidenceCount: task._count.evidence,
     })),
     assets: [...assets.values()],
+    evidenceCount: row._count.evidence,
   };
 }
 

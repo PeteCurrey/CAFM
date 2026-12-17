@@ -23,7 +23,16 @@
     },
     "scheme": "cafm",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "EntireFM Engineer uses the camera to photograph plant, faults and completed work as evidence against the job.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ]
     ],
     "newArchEnabled": true,
     "extra": {

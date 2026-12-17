@@ -6,6 +6,7 @@ import {
   type QueuedIntent,
 } from '@cafm/domain';
 import { syncEngine } from '../sync/client';
+import { unsentPhotosIn, type UnsentPhoto } from './evidence';
 import { workMirror } from './mirror';
 
 export interface VisitView {
@@ -17,6 +18,8 @@ export interface VisitView {
   unsentTasks: Set<string>;
   /** Whether the visit's own state is waiting to go. */
   unsentVisit: boolean;
+  /** Photographs taken here that the office has not got yet, oldest first. */
+  unsentPhotos: UnsentPhoto[];
 }
 
 /**
@@ -56,5 +59,8 @@ export async function readVisit(visitId: string): Promise<VisitView | null> {
     confirmed,
     unsentTasks: unsentTaskIds(intents),
     unsentVisit: hasUnsentVisitChange(visitId, intents),
+    // From the same read: the photographs are in the queue the intents came from, and
+    // going back to disk for them would be a second answer to the same question.
+    unsentPhotos: unsentPhotosIn(entries),
   };
 }

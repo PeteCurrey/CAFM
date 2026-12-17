@@ -120,6 +120,7 @@ model User {
   sessions         Session[]
   certifications   Certification[]
   visitAssignments VisitAssignment[]
+  uploadedEvidence Evidence[]        @relation("EvidenceUploader")
   timeEntries      TimeEntry[]
   auditEvents      AuditEvent[]
   aiActions        AIAction[]
@@ -1240,6 +1241,7 @@ model Evidence {
   deviceId          String?
   caption           String?
   uploadedByUserId  String?   @db.Uuid
+  uploadedBy        User?     @relation("EvidenceUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
   createdAt         DateTime  @default(now())
 
   certifications Certification[]

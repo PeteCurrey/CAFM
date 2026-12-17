@@ -25,6 +25,7 @@ const task = (id: string, over: Partial<HandsetTask> = {}): HandsetTask => ({
   requiredSkillName: null,
   completedAt: null,
   skippedReason: null,
+  evidenceCount: 0,
   ...over,
 });
 
@@ -66,6 +67,7 @@ const visit = (over: Partial<HandsetVisit> = {}): HandsetVisit => ({
   },
   tasks: [],
   assets: [],
+  evidenceCount: 0,
   ...over,
 });
 

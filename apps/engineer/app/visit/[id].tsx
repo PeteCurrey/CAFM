@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +17,7 @@ import {
   skipTask,
   startTravel,
 } from '../../src/work/actions';
+import type { UnsentPhoto } from '../../src/work/evidence';
 import { readVisit, type VisitView } from '../../src/work/visit';
 import { colour, radius, space, weight } from '../../src/theme';
 
@@ -31,6 +33,7 @@ import { colour, radius, space, weight } from '../../src/theme';
 export default function Visit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const navigation = useNavigation();
+  const router = useRouter();
   const [view, setView] = useState<VisitView | null>(null);
   const [missing, setMissing] = useState(false);
   const [notes, setNotes] = useState('');
@@ -45,12 +48,14 @@ export default function Visit() {
     setView(next);
   }, [id]);
 
-  useEffect(() => {
-    // Reads two tables off disk, so the state lands after an await rather than during
-    // render — not the synchronous cascade this rule guards against.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void refresh();
-  }, [refresh]);
+  // On focus, not on mount. Coming back from the camera is a return to this screen with
+  // a new photograph in the queue, and a mount-only read would show the engineer the
+  // list as it was before they took it.
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
 
   useEffect(() => {
     if (view) navigation.setOptions({ title: view.visit.job.reference });
@@ -82,8 +87,17 @@ export default function Visit() {
     return <View style={styles.screen} />;
   }
 
-  const { visit, unsentTasks, unsentVisit } = view;
+  const { visit, unsentTasks, unsentVisit, unsentPhotos } = view;
   const done = visit.status === 'COMPLETED' || visit.status === 'ABORTED';
+
+  const camera = (task?: HandsetTask) =>
+    router.push({
+      pathname: '/camera',
+      params: {
+        visitId: visit.id,
+        ...(task === undefined ? {} : { taskId: task.id, taskTitle: task.title }),
+      },
+    });
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -139,6 +153,10 @@ export default function Visit() {
             <Text style={styles.detail}>Not done: {task.skippedReason}</Text>
           ) : null}
           {unsentTasks.has(task.id) ? <Text style={styles.unsent}>Not sent yet</Text> : null}
+          <PhotoLine
+            onFile={task.evidenceCount}
+            waiting={unsentPhotos.filter((photo) => photo.taskId === task.id).length}
+          />
           {task.status !== 'COMPLETED' && task.status !== 'SKIPPED' ? (
             skipping === task.id ? (
               <>
@@ -161,6 +179,7 @@ export default function Visit() {
               <View style={styles.actions}>
                 <Button label="Done" onPress={() => act(() => completeTask(visit, task.id))} />
                 <Button label="Can't do" onPress={() => setSkipping(task.id)} />
+                <Button label="Photo" onPress={() => camera(task)} />
               </View>
             )
           ) : null}
@@ -180,6 +199,27 @@ export default function Visit() {
           {asset.locationNote ? <Text style={styles.detail}>{asset.locationNote}</Text> : null}
         </View>
       ))}
+
+      <Text style={styles.heading}>Photos</Text>
+      <View style={styles.card}>
+        <PhotoLine onFile={visit.evidenceCount} waiting={unsentPhotos.length} />
+
+        {unsentPhotos.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip}>
+            {unsentPhotos.map((photo) => (
+              <Thumbnail key={photo.blobId} photo={photo} />
+            ))}
+          </ScrollView>
+        ) : null}
+
+        {done ? null : (
+          <Button label="Take a photo" primary={visit.status === 'ON_SITE'} onPress={() => camera()} />
+        )}
+        <Text style={styles.detail}>
+          Photos stay on this handset until they reach the office, and are deleted once
+          they have. Taking them needs no signal.
+        </Text>
+      </View>
 
       {!done && visit.status === 'ON_SITE' ? (
         <View style={styles.card}>
@@ -215,6 +255,44 @@ export default function Visit() {
         </View>
       ) : null}
     </ScrollView>
+  );
+}
+
+/**
+ * "3 on file, 1 waiting" — in that order, because the first number is the one an
+ * engineer is checking against the job and the second is a transient.
+ */
+function PhotoLine({ onFile, waiting }: { onFile: number; waiting: number }) {
+  if (onFile === 0 && waiting === 0) return null;
+  const parts = [
+    onFile > 0 ? `${onFile} ${onFile === 1 ? 'photo' : 'photos'} on file` : null,
+    waiting > 0 ? `${waiting} waiting to send` : null,
+  ].filter((part) => part !== null);
+  return <Text style={styles.detail}>{parts.join(' · ')}</Text>;
+}
+
+function Thumbnail({ photo }: { photo: UnsentPhoto }) {
+  return (
+    <View style={styles.thumbnail}>
+      <Image
+        source={{ uri: photo.uri }}
+        style={styles.thumbnailImage}
+        resizeMode="cover"
+        alt={photo.caption ?? 'Photograph waiting to be sent'}
+      />
+      <Text style={styles.thumbnailLabel} numberOfLines={1}>
+        {photo.rejection !== null
+          ? 'Refused'
+          : photo.uploaded
+            ? 'Sent, filing'
+            : 'Waiting'}
+      </Text>
+      {photo.caption === null ? null : (
+        <Text style={styles.thumbnailLabel} numberOfLines={1}>
+          {photo.caption}
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -384,5 +462,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: weight.medium,
   },
+  strip: { marginTop: space.sm, marginHorizontal: -space.xs },
+  thumbnail: { width: 92, marginHorizontal: space.xs, gap: 2 },
+  thumbnailImage: {
+    width: 92,
+    height: 92,
+    borderRadius: radius.card,
+    backgroundColor: colour.surfaceSunken,
+  },
+  thumbnailLabel: { color: colour.inkFaint, fontSize: 11, fontWeight: weight.light },
   buttonQuietLabel: { color: colour.ink, fontSize: 16, fontWeight: weight.regular },
 });

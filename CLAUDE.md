@@ -77,9 +77,11 @@ apps/web/src/server/services/   jobs, visits, tasks, forms, evidence, SLA, scan 
 apps/web/src/server/sync/       what a handset may push, and applying it exactly once
 apps/web/src/server/storage/    where evidence bytes live; the key is ours, never theirs
 apps/web/src/app/api/sync/      POST /api/sync and /api/sync/uploads, for the engineer app
+apps/web/src/app/api/evidence/[id]/  the bytes back out, behind evidence.read
 apps/web/src/app/api/auth/device/  where a handset gets its bearer token
 apps/web/src/server/queries/    read models for the office; DTOs, never Prisma rows
 apps/web/src/server/queries/handset.ts  what a handset may read, and its scope
+apps/web/src/server/queries/evidence.ts  which photographs a membership may reach
 apps/web/src/app/(app)/         the office screens, server-rendered
 apps/web/src/components/        the shared visual vocabulary
 apps/web/tests/integration/     tenant isolation and the work model, against real Postgres
@@ -98,8 +100,10 @@ packages/domain/src/handset-intent.ts  unsent work, laid over a mirrored visit
 packages/sync/tests/offline-job.test.ts  the Phase 2 exit criterion, as a test
 apps/engineer/app/              the handset screens (expo-router)
 apps/engineer/app/visit/[id].tsx  one attendance: tasks, plant, and the buttons
+apps/engineer/app/camera.tsx    the viewfinder, and the caption before it is queued
 apps/engineer/src/sync/         the SQLite queue, the HTTP transport and the file sender
 apps/engineer/src/work/         the pull, the mirror, and what an engineer can record
+apps/engineer/src/work/evidence.ts  photographs: kept on disk until the server has them
 apps/engineer/src/auth/         the keychain: device id, session token, handover
 apps/engineer/src/scanning/     which transports this build actually has
 apps/engineer/src/theme.ts      generated from the web tokens — edit globals.css, not this
@@ -225,6 +229,12 @@ This project runs **Next 16.5** and **Prisma 7.10**, both of which changed APIs 
 - Prisma 7: generator is `prisma-client` with an explicit `output` (`generated/prisma`),
   the datasource URL lives in `prisma.config.ts`, and the client needs a driver adapter
   (`@prisma/adapter-pg`). `npx prisma init` drops version-matched skills into `.agents/`.
+  An **empty relation filter is dropped, not treated as "any related row"**: at the top
+  level of a `where` that is harmless, because dropping it widens nothing that was
+  narrowed, but inside an `OR` it deletes the disjunct and the rows only that branch
+  would have matched. `visibilityFilter` returns `{}` for an office role, so anything
+  nesting it in an `OR` must add a predicate that is always true of a reachable row —
+  the related table's own `orgId` — and `queries/evidence.ts` does.
 - Tailwind 4: configuration is CSS-first in `src/app/globals.css` via `@theme`. There is no
   `tailwind.config.js` and adding one is a regression.
 
