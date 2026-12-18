@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { requireMemberPage } from '../../../../server/auth';
 import { getOwnProfile } from '../../../../server/queries/settings';
-import { ProfileForm } from './form';
+import { PasswordForm, ProfileForm } from './form';
 
 export const metadata = { title: 'Your details' };
 
@@ -18,6 +18,7 @@ export default async function ProfilePage() {
         </p>
       </header>
       <ProfileForm profile={profile} />
+      <PasswordForm />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { hash, verify, type Algorithm } from '@node-rs/argon2';
 
 /**
@@ -128,4 +129,64 @@ export function parseParameters(storedHash: string): StoredParameters | null {
   if (memoryCost === null || timeCost === null || parallelism === null) return null;
 
   return { algorithm, memoryCost, timeCost, parallelism };
+}
+
+/**
+ * Words a password can be built from and then read down a telephone line.
+ *
+ * Concrete, four letters or more, no homophones and nothing that sounds like another
+ * entry — an administrator hands an initial password to an engineer who is standing in a
+ * plant room, and "weather" against "whether" would cost a support call. Exactly 128, so
+ * the entropy arithmetic below is exact rather than approximately right.
+ */
+const WORDS = [
+  'anchor', 'apple', 'badge', 'basin', 'beacon', 'bench', 'birch', 'blade',
+  'bolt', 'brass', 'brick', 'bridge', 'broom', 'brush', 'cable', 'cedar',
+  'chalk', 'clamp', 'cliff', 'clock', 'cloth', 'cloud', 'copper', 'cork',
+  'crane', 'crate', 'crown', 'dairy', 'delta', 'drill', 'drum', 'dune',
+  'eagle', 'ember', 'fabric', 'falcon', 'fence', 'fern', 'filter', 'flask',
+  'flint', 'forge', 'frost', 'gable', 'garnet', 'gate', 'glacier', 'granite',
+  'gravel', 'grove', 'hammer', 'harbour', 'hedge', 'helmet', 'hinge', 'hollow',
+  'ivory', 'jacket', 'kettle', 'lantern', 'ledger', 'lever', 'lilac', 'linen',
+  'lobby', 'locker', 'maple', 'marble', 'meadow', 'mortar', 'mosaic', 'nickel',
+  'nozzle', 'onyx', 'orchard', 'oxide', 'paddle', 'pantry', 'pebble', 'pewter',
+  'pigment', 'pillar', 'pilot', 'plaster', 'plinth', 'pocket', 'prism', 'pulley',
+  'quarry', 'quartz', 'quiver', 'rafter', 'ratchet', 'ribbon', 'ridge', 'rivet',
+  'rudder', 'saddle', 'sandal', 'satchel', 'shutter', 'signal', 'silver', 'slate',
+  'socket', 'spindle', 'spiral', 'spruce', 'stencil', 'stirrup', 'summit', 'tablet',
+  'tandem', 'teak', 'thimble', 'timber', 'tinder', 'trellis', 'trolley', 'trowel',
+  'tunnel', 'turbine', 'valley', 'velvet', 'walnut', 'willow', 'window', 'wrench',
+] as const;
+
+/** Words in a generated password. Four, plus three digits — see `generatePassword`. */
+const WORD_COUNT = 4;
+
+/**
+ * An initial password, for an administrator to hand over out of band.
+ *
+ * Words rather than characters because of who retypes it: an engineer on a handset,
+ * in gloves, in a riser cupboard, reading it off a note taken over the phone. A
+ * sixteen-character random string is stronger per keystroke and will be written on the
+ * back of the van.
+ *
+ * Four words from 128 and a number from 100 to 999 is 4 × 7 + log2(900) ≈ 37.8 bits.
+ * That is far short of what a password protecting a salary would need and is deliberately
+ * not what this is: it exists for the minutes between an administrator saying it and the
+ * person changing it, with the credential lock — four free attempts, then a doubling
+ * backoff — standing between it and anyone guessing. What it must not be is the thing
+ * someone keeps for a year, which is why the screen that shows it says so and
+ * `/settings/profile` can change it.
+ *
+ * `randomInt` is the CSPRNG and is uniform over the range: a `% WORDS.length` on raw
+ * bytes would quietly favour the front of the list.
+ */
+export function generatePassword(): string {
+  const chosen: string[] = [];
+  while (chosen.length < WORD_COUNT) {
+    // `randomInt` is bounded by the length, so the index is always in range; the check
+    // is the price of `noUncheckedIndexedAccess`, which earns it elsewhere.
+    const word = WORDS[randomInt(WORDS.length)];
+    if (word !== undefined) chosen.push(word);
+  }
+  return `${chosen.join('-')}-${randomInt(100, 1000)}`;
 }

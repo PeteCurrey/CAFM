@@ -193,6 +193,109 @@ export async function revokeAllForUser(userId: string, reason: string): Promise<
   return result.count;
 }
 
+export interface SessionRow {
+  sessionId: string;
+  kind: SessionKind;
+  /** What the handset called itself at sign-in. Null for a browser. */
+  deviceName: string | null;
+  deviceId: string | null;
+  createdAt: Date;
+  lastSeenAt: Date;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  revokedReason: string | null;
+}
+
+/**
+ * Every session a user holds in one tenant, newest first.
+ *
+ * For the office screen that answers "which devices is this person signed in on, and
+ * which one did they leave on a roof". Scoped to the tenant on purpose: an administrator
+ * at one contractor has no business seeing that an engineer also works for another, and
+ * `revokeAllForUser` — which is deliberately not scoped — is reached only by a password
+ * change, where the credential itself is platform-wide and so the blast radius must be.
+ *
+ * Revoked and expired rows are returned too. "That phone was signed out on Tuesday" is
+ * the answer to the question being asked, and a list that silently drops them makes a
+ * revocation look like it never happened.
+ */
+export async function listSessionsForUser(
+  userId: string,
+  orgId: string,
+  limit = 50,
+): Promise<SessionRow[]> {
+  const rows = await adminDb.session.findMany({
+    where: { userId, orgId },
+    select: {
+      id: true, kind: true, deviceName: true, deviceId: true,
+      createdAt: true, lastSeenAt: true, expiresAt: true,
+      revokedAt: true, revokedReason: true,
+    },
+    orderBy: { lastSeenAt: 'desc' },
+    take: limit,
+  });
+
+  return rows.map((row) => ({
+    sessionId: row.id,
+    kind: row.kind,
+    deviceName: row.deviceName,
+    deviceId: row.deviceId,
+    createdAt: row.createdAt,
+    lastSeenAt: row.lastSeenAt,
+    expiresAt: row.expiresAt,
+    revokedAt: row.revokedAt,
+    revokedReason: row.revokedReason,
+  }));
+}
+
+/**
+ * Cut off the sessions a user holds in one tenant, and only that tenant.
+ *
+ * The counterpart to `revokeAllForUser`, and the distinction is the whole reason both
+ * exist. Withdrawing a membership withdraws access to this organisation; it says nothing
+ * about the person's identity, their password, or the other contractor they work for on
+ * Thursdays. Reaching further would be one tenant's administrator ending another
+ * tenant's engineer's shift.
+ */
+export async function revokeSessionsForUserInOrg(
+  userId: string,
+  orgId: string,
+  reason: string,
+): Promise<number> {
+  const result = await adminDb.session.updateMany({
+    where: { userId, orgId, revokedAt: null },
+    data: { revokedAt: new Date(), revokedReason: reason },
+  });
+  return result.count;
+}
+
+/**
+ * Revoke one session, if it belongs to this user in this tenant.
+ *
+ * The scoping is not decoration. The id arrives from a form, and `revokeSessionById`
+ * would act on any row in the platform that matched it — including, if an id ever leaked
+ * into a log or a URL someone kept, another tenant's. Returns whether a live row was
+ * actually ended, so the caller can tell "signed that phone out" from "it was already
+ * out" and audit the truth.
+ */
+export async function revokeOwnedSession(input: {
+  sessionId: string;
+  userId: string;
+  orgId: string;
+  reason: string;
+}): Promise<boolean> {
+  const result = await adminDb.session.updateMany({
+    where: {
+      id: input.sessionId,
+      userId: input.userId,
+      orgId: input.orgId,
+      revokedAt: null,
+    },
+    data: { revokedAt: new Date(), revokedReason: input.reason },
+  });
+  return result.count > 0;
+}
+
 function sameToken(a: string, b: string): boolean {
   const left = Buffer.from(a, 'utf8');
   const right = Buffer.from(b, 'utf8');

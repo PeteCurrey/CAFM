@@ -129,14 +129,29 @@ account and prints it. A second way in is a second thing to get wrong.
   for up to fifteen minutes. The cap is low for exactly that reason, but the complementary
   control belongs at the edge and cannot be built inside a request handler.
 - **No password reset by email**, because there is no mail provider. An administrator sets
-  a new password; `setPassword` exists and revokes everything on the way through. The
-  office UI for it is not built.
-- **No password policy.** Nothing yet refuses a weak password at the point it is set.
+  a new password at `/settings/people/[id]`, reads it out, and every device the identity
+  holds is signed out on the way through. Self-service lives at `/settings/profile`, which
+  re-asks the old password and mints a replacement session so the browser doing the asking
+  survives. What is still missing is the unattended path: a person locked out at seven in
+  the morning needs an administrator awake.
+- **No forced change at next sign-in.** An administrator-set password is a real password,
+  not a one-time one: nothing makes the person replace it. `Credential` would need a
+  `mustChangeAt` and every authenticated route an interstitial, which is a bigger change
+  than it sounds and is not worth it before the mail provider that would make the whole
+  question different.
+- **A weak password is refused only by length**, and only on the self-service path —
+  twelve characters, no composition rules, deliberately. An administrator-generated one is
+  four words and a number from a 128-word list, about 38 bits, which is a handover
+  password and says so on the screen.
 - **No multi-factor, and no SSO.** Both are expected for enterprise clients and neither is
   Phase 1. The seam is `signIn`: a second factor is a step inside it, and an external
   identity provider replaces the credential check while leaving the session table — and
   therefore revocation, audit and tenant pinning — exactly as it is.
-- **No session list in the office UI.** The rows carry `deviceName` and `lastSeenAt`
-  precisely so that "sign out my old phone" can be built, and it is not built.
+- ~~No session list in the office UI.~~ Built: `/settings/people/[id]` lists every
+  session the person holds *in this tenant*, live and ended, and signs out one device or
+  all of them. The tenant scoping is the load-bearing part — the same engineer may be
+  mid-shift for another contractor on the same handset, and `revokeSessionsForUserInOrg`
+  exists alongside `revokeAllForUser` to keep those two cases apart. A password change
+  still reaches every tenant, because a credential is platform-wide.
 - **Expired rows are revoked when next presented, not swept.** The table grows. A periodic
   delete of rows revoked long ago is a maintenance job nobody needs yet.

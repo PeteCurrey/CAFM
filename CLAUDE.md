@@ -71,9 +71,11 @@ apps/web/prisma/migrations/     includes the hand-written row-level-security mig
 apps/web/src/server/db.ts       adminDb (bypasses RLS) and withTenant (does not)
 apps/web/src/server/auth.ts     the authorisation boundary — the only way in
 apps/web/src/server/auth/       who you are: passwords, sessions, signing in
+apps/web/src/server/auth/administration.ts  identity as an administrator touches it
 apps/web/src/server/audit.ts    append-only audit events
 apps/web/src/server/references.ts  reference numbers, from a counter not count(*)
 apps/web/src/server/services/   jobs, visits, tasks, forms, evidence, SLA, scan resolution
+apps/web/src/server/services/people.ts  roles, access, passwords, signing a handset out
 apps/web/src/server/sync/       what a handset may push, and applying it exactly once
 apps/web/src/server/storage/    where evidence bytes live; the key is ours, never theirs
 apps/web/src/app/api/sync/      POST /api/sync and /api/sync/uploads, for the engineer app
@@ -82,7 +84,9 @@ apps/web/src/app/api/auth/device/  where a handset gets its bearer token
 apps/web/src/server/queries/    read models for the office; DTOs, never Prisma rows
 apps/web/src/server/queries/handset.ts  what a handset may read, and its scope
 apps/web/src/server/queries/evidence.ts  which photographs a membership may reach
+apps/web/src/server/queries/people.ts  one person's record, devices and credential state
 apps/web/src/app/(app)/         the office screens, server-rendered
+apps/web/src/app/(app)/settings/people/[id]/  one colleague's role, password and devices
 apps/web/src/components/        the shared visual vocabulary
 apps/web/tests/integration/     tenant isolation and the work model, against real Postgres
 packages/domain/src/money.ts      Decimal money, VAT, margin
@@ -129,6 +133,25 @@ held to the same bar: `tests/deflate.test.ts` hands everything it produces to `n
 and requires the bytes back, and `tests/signature.test.ts` decodes the PNG it writes,
 CRCs included. Both test files are typechecked by `tsconfig.tests.json`, which is the only
 place in this package where Node types exist — `src` still compiles with none.
+
+Administering people is split across **two permissions**, `user.manage` for roles and
+access and `user.credentials` for passwords and devices, and across two layers for a
+reason that is easy to undo by accident. A membership belongs to a tenant; an identity —
+the email address, the password, the sessions — belongs to the platform, and the runtime
+role holds no grant at all on `credential` or `session`. So `services/people.ts` reads the
+membership through the tenant-pinned client **first**, and only then hands the `userId` it
+found to `auth/administration.ts` and `auth/sessions.ts`, which use the owner connection.
+That order is the tenant check: a membership id from another organisation resolves to
+nothing before any identity is touched. Never pass an email or a user id straight from a
+form into `auth/`.
+
+The reach of each operation differs on purpose and the difference is the product.
+Withdrawing access and signing devices out are scoped to **this tenant**
+(`revokeSessionsForUserInOrg`), because the same engineer is genuinely on another
+contractor's shift on the same handset. Setting a password uses `revokeAllForUser` and
+reaches **every** tenant, because a credential is one thing and a replaced one must take
+every session it opened with it. Inviting an address that already exists attaches the
+existing identity and leaves its password alone, for the same reason.
 
 `packages/domain` is pure: no Prisma, no `fetch`, no clock reads except through an argument.
 That is what makes it cheap to test exhaustively, and it is where the rules that must not

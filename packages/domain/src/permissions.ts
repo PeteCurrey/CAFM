@@ -8,6 +8,12 @@ export const PERMISSIONS = [
   'org.manage',
   'billing.manage',
   'user.manage',
+  // Deliberately not folded into `user.manage`. Changing a colleague's role or
+  // withdrawing their access is an organisational act; setting their password and cutting
+  // their handset off reaches into their identity, which is a different thing to be
+  // trusted with. Both land on ADMIN today, and the day a support desk needs the first
+  // without the second there is a permission to grant rather than a refactor to do.
+  'user.credentials',
   'client.read',
   'client.write',
   'site.read',
@@ -74,7 +80,8 @@ const FINANCE: Permission[] = [
 const ADMIN: Permission[] = [
   ...new Set<Permission>([
     ...OPERATIONS, ...FINANCE,
-    'user.manage', 'asset.write', 'certificate.issue', 'audit.read', 'ai.act',
+    'user.manage', 'user.credentials', 'asset.write', 'certificate.issue', 'audit.read',
+    'ai.act',
     'sync.push', 'sync.pull',
   ]),
 ];

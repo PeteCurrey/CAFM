@@ -71,6 +71,17 @@ describe('role permissions', () => {
     expect(roleHas('FINANCE', 'audit.read')).toBe(false);
   });
 
+  it('keeps credentials and role administration on admins alone', () => {
+    const others: Role[] = ['OPERATIONS', 'FINANCE', 'ENGINEER', 'SUBCONTRACTOR', 'CLIENT', 'AUDITOR'];
+    for (const r of others) {
+      expect(roleHas(r, 'user.manage')).toBe(false);
+      expect(roleHas(r, 'user.credentials')).toBe(false);
+    }
+    expect(roleHas('ADMIN', 'user.manage')).toBe(true);
+    expect(roleHas('ADMIN', 'user.credentials')).toBe(true);
+    expect(roleHas('OWNER', 'user.credentials')).toBe(true);
+  });
+
   it('restricts acting AI to roles that could take the action themselves', () => {
     expect(roleHas('ENGINEER', 'ai.assist')).toBe(true);
     expect(roleHas('ENGINEER', 'ai.act')).toBe(false);

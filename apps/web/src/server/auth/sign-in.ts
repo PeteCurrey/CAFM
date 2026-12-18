@@ -230,6 +230,78 @@ export async function switchOrganisation(
   return session;
 }
 
+export type PasswordChangeResult =
+  | { outcome: 'changed'; session: MintedSession }
+  | { outcome: 'rejected' };
+
+/**
+ * Change your own password, and keep this browser signed in.
+ *
+ * The old password is re-asked even though the caller already holds a session, because a
+ * session is a device that was signed in once and a password change is the thing that
+ * takes every other device away. An unattended desk must not be enough to lock a
+ * colleague out of their own account.
+ *
+ * Two details are easy to miss. The wrong current password counts towards the credential
+ * lock exactly as a sign-in would — without that, this is an oracle for guessing a
+ * password that bypasses the lock entirely, reachable by anyone who sits down at an
+ * unlocked machine. And `setPassword` revokes *every* session, this one included, so a
+ * replacement is minted here and handed back for the caller to put in the cookie; leaving
+ * that out would sign the person out of the form they just submitted and read as a
+ * failure.
+ */
+export async function changeOwnPassword(input: {
+  userId: string;
+  orgId: string;
+  kind: SessionKind;
+  current: string;
+  next: string;
+  now?: Date;
+}): Promise<PasswordChangeResult> {
+  const now = input.now ?? new Date();
+
+  const credential = await adminDb.credential.findUnique({
+    where: { userId: input.userId },
+    select: { id: true, passwordHash: true, failedAttempts: true, lockedUntil: true },
+  });
+
+  if (credential === null) {
+    await verifyAgainstNothing(input.current);
+    return { outcome: 'rejected' };
+  }
+
+  const locked = credential.lockedUntil !== null && credential.lockedUntil > now;
+  const correct = await verifyPassword(credential.passwordHash, input.current);
+
+  if (!correct) {
+    await countFailure(credential.id, credential.failedAttempts, now);
+    return { outcome: 'rejected' };
+  }
+
+  if (locked) return { outcome: 'rejected' };
+
+  // Writes the new hash and cuts every session the identity holds, in every tenant.
+  await setPassword(input.userId, input.next, 'password_changed', now);
+
+  const session = await mintSession({
+    userId: input.userId,
+    orgId: input.orgId,
+    kind: input.kind,
+    now,
+  });
+
+  await withTenant(input.orgId, (db) =>
+    recordAudit(db, { orgId: input.orgId, userId: input.userId }, {
+      action: 'auth.password_changed',
+      entityType: 'session',
+      entityId: session.sessionId,
+      actorKind: input.kind === 'DEVICE' ? 'MOBILE' : 'WEB',
+    }),
+  );
+
+  return { outcome: 'changed', session };
+}
+
 /**
  * Set or replace a password, and cut every session the user holds.
  *
@@ -254,7 +326,14 @@ export async function setPassword(
   await revokeAllForUser(userId, reason);
 }
 
-function normaliseEmail(email: string): string {
+/**
+ * The one spelling of an address.
+ *
+ * Exported because the administration path has to find the same row a sign-in would:
+ * invite `Dave.Okonkwo@Example.com`, and the sign-in that follows arrives lowercased, so
+ * a second spelling here would create a second identity nobody can sign in to.
+ */
+export function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
