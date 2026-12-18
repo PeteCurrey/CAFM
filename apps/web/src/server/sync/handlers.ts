@@ -5,7 +5,7 @@ import type { Permission } from '@cafm/domain/permissions';
 import { EvidenceKind, VisitOutcome } from '../../../generated/prisma/enums';
 import type { TenantDb } from '../db';
 import type { RequestContext } from '../auth';
-import { transitionVisit, completeVisit } from '../services/visits';
+import { transitionVisit, completeVisit, signVisit } from '../services/visits';
 import { completeTask, skipTask } from '../services/tasks';
 import { submitForm } from '../services/forms';
 import { attachEvidence } from '../services/evidence';
@@ -150,6 +150,35 @@ export const SYNC_HANDLERS: Readonly<Record<HandsetMutationName, SyncHandler>> =
         ...(input.taskId === undefined ? {} : { taskId: input.taskId }),
         answers: input.answers,
         at: meta.occurredAt,
+      }),
+  ),
+
+  'visit.sign': handler(
+    'visit.complete',
+    z.object({
+      visitId: uuid,
+      signedByName: z.string().min(1).max(200),
+      signedByRole: z.string().max(200).optional(),
+      // Written by the upload endpoint; the device sends `{ $blob }` and the engine
+      // substitutes. A device that could name a key could sign with someone else's hand.
+      storageKey: z.string().min(1).max(500),
+      filename: z.string().min(1).max(255),
+      mimeType: z.string().min(1).max(127),
+      sizeBytes: z.number().int().positive(),
+      checksum: z.string().max(128).optional(),
+    }),
+    (db, ctx, input, meta) =>
+      signVisit(db, ctx, {
+        visitId: input.visitId,
+        signedByName: input.signedByName,
+        ...(input.signedByRole === undefined ? {} : { signedByRole: input.signedByRole }),
+        storageKey: input.storageKey,
+        filename: input.filename,
+        mimeType: input.mimeType,
+        sizeBytes: input.sizeBytes,
+        ...(input.checksum === undefined ? {} : { checksum: input.checksum }),
+        at: meta.occurredAt,
+        ...(meta.deviceId === null ? {} : { deviceId: meta.deviceId }),
       }),
   ),
 

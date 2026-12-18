@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { attachPhoto, discardPhoto, keepPhoto, type KeptPhoto } from '../src/work/evidence';
+import { attachPhoto, discardFile, keepPhoto, type KeptFile } from '../src/work/evidence';
 import { readVisit } from '../src/work/visit';
 import { colour, radius, space, weight } from '../src/theme';
 
@@ -32,7 +32,7 @@ export default function Camera() {
 
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [shot, setShot] = useState<KeptPhoto | null>(null);
+  const [shot, setShot] = useState<KeptFile | null>(null);
   const [caption, setCaption] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -59,7 +59,7 @@ export default function Camera() {
   }, [busy, ready]);
 
   const retake = useCallback(() => {
-    if (shot !== null) discardPhoto(shot);
+    if (shot !== null) discardFile(shot);
     setShot(null);
     setCaption('');
   }, [shot]);

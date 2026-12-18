@@ -230,6 +230,9 @@ function toVisit(row: {
   outcome: VisitOutcome | null;
   outcomeNotes: string | null;
   recommendation: string | null;
+  signedByName: string | null;
+  signedByRole: string | null;
+  signedAt: Date | null;
   job: {
     id: string;
     reference: string;
@@ -287,6 +290,9 @@ function toVisit(row: {
     outcome: row.outcome,
     outcomeNotes: row.outcomeNotes,
     recommendation: row.recommendation,
+    signedByName: row.signedByName,
+    signedByRole: row.signedByRole,
+    signedAt: iso(row.signedAt),
     job: {
       id: row.job.id,
       reference: row.job.reference,

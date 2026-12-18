@@ -1031,6 +1031,17 @@ model Visit {
   arrivalLatitude  Float?
   arrivalLongitude Float?
 
+  /// Who signed the work off on site, and when. The image itself is Evidence, below:
+  /// these are here so that a visit can be listed as signed without reading the file.
+  signedByName        String?
+  /// Their position, as they gave it — "Store Manager", "Duty Engineer". On certificates.
+  signedByRole        String?
+  signedAt            DateTime?
+  /// The signature that counts. A second signature supersedes it and both rows remain,
+  /// because an auditor asking what changed deserves an answer.
+  signatureEvidenceId String?   @unique @db.Uuid
+  signature           Evidence? @relation("VisitSignature", fields: [signatureEvidenceId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1246,6 +1257,8 @@ model Evidence {
 
   certifications Certification[]
   certificates   Certificate[]
+  /// Back-relation for the one visit, if any, that this row is the signature of.
+  signedVisit    Visit?          @relation("VisitSignature")
 
   @@index([orgId, jobId])
   @@index([orgId, visitId])
@@ -1995,12 +2008,12 @@ model Session {
   deviceId   String?
   deviceName String?
 
-  createdAt  DateTime  @default(now())
+  createdAt     DateTime  @default(now())
   /// Touched at most every few minutes, not every request: idle expiry does not need
   /// per-request write amplification.
-  lastSeenAt DateTime  @default(now())
-  expiresAt  DateTime
-  revokedAt  DateTime?
+  lastSeenAt    DateTime  @default(now())
+  expiresAt     DateTime
+  revokedAt     DateTime?
   /// Why it ended, for the audit trail: 'signed_out', 'password_changed', 'revoked'.
   revokedReason String?
 

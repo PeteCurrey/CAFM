@@ -253,17 +253,16 @@ function aFullJobsWork(): (Mutation | Upload)[] {
       capturedAt: '2026-12-16T09:40:00.000Z',
     },
     {
-      type: 'mutation', id: 'm-sign', stream, name: 'evidence.attach',
+      type: 'mutation', id: 'm-sign', stream, name: 'visit.sign',
       occurredAt: '2026-12-16T09:41:00.000Z',
       payload: {
-        kind: 'SIGNATURE',
+        visitId: fixture.visitId,
+        signedByName: 'A. Okonkwo',
+        signedByRole: 'Site Manager',
         storageKey: { $blob: 'signature-1' },
         filename: 'signature-1.png',
         mimeType: 'image/png',
         sizeBytes: 48_221,
-        jobId: fixture.jobId,
-        visitId: fixture.visitId,
-        caption: 'A. Okonkwo, site manager',
       },
     },
 
@@ -442,6 +441,9 @@ describe('what the screen promised and what the server recorded', () => {
     outcome: visit.outcome,
     outcomeNotes: visit.outcomeNotes,
     recommendation: visit.recommendation,
+    signedByName: visit.signedByName,
+    signedByRole: visit.signedByRole,
+    signedAt: visit.signedAt,
     tasks: visit.tasks.map((task) => ({
       id: task.id,
       status: task.status,

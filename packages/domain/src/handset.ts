@@ -158,6 +158,17 @@ export interface HandsetVisit {
   outcome: HandsetVisitOutcome | null;
   outcomeNotes: string | null;
   recommendation: string | null;
+  /**
+   * Who signed the work off on site, if anyone has.
+   *
+   * The name and the time, never the image — for the same reason as `evidenceCount`.
+   * The device needs to know whether a signature is on file, so that an engineer is not
+   * asked for one twice and can see that the one they captured has landed; it does not
+   * need to look at it, and sending it back would be the largest thing on the wire.
+   */
+  signedByName: string | null;
+  signedByRole: string | null;
+  signedAt: string | null;
   job: HandsetJob;
   site: HandsetSite;
   tasks: HandsetTask[];

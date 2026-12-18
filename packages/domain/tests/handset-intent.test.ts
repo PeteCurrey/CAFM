@@ -41,6 +41,9 @@ const visit = (over: Partial<HandsetVisit> = {}): HandsetVisit => ({
   outcome: null,
   outcomeNotes: null,
   recommendation: null,
+  signedByName: null,
+  signedByRole: null,
+  signedAt: null,
   job: {
     id: 'job-1',
     reference: 'EFM-J-2026-00001',
@@ -129,6 +132,78 @@ describe('showing work that has not sent yet', () => {
     expect(original.status).toBe('PLANNED');
     expect(original.arrivedAt).toBeNull();
     expect(original.tasks[0]?.status).toBe('PENDING');
+  });
+});
+
+describe('a signature that has not sent yet', () => {
+  it('shows the signer the moment the pad is lifted', () => {
+    const result = applyIntents(visit({ status: 'ON_SITE' }), [
+      intent(
+        'visit.sign',
+        { visitId: 'visit-1', signedByName: 'A. Okonkwo', signedByRole: 'Store Manager' },
+        '2026-12-17T11:20:00Z',
+      ),
+    ]);
+
+    expect(result.signedByName).toBe('A. Okonkwo');
+    expect(result.signedByRole).toBe('Store Manager');
+    expect(result.signedAt).toBe('2026-12-17T11:20:00Z');
+  });
+
+  it('replaces a signature the office already holds, because the unsent one is newer', () => {
+    // The engineer recaptured it: the first was a smudge. Showing the old name here
+    // would tell them the recapture failed and invite a third.
+    const mirrored = visit({
+      status: 'ON_SITE',
+      signedByName: 'A. Okonkwa',
+      signedAt: '2026-12-17T11:18:00Z',
+    });
+
+    const result = applyIntents(mirrored, [
+      intent(
+        'visit.sign',
+        { visitId: 'visit-1', signedByName: 'A. Okonkwo' },
+        '2026-12-17T11:25:00Z',
+      ),
+    ]);
+
+    expect(result.signedByName).toBe('A. Okonkwo');
+    expect(result.signedAt).toBe('2026-12-17T11:25:00Z');
+  });
+
+  it('clears a role the new signature did not give, rather than keeping the old one', () => {
+    const mirrored = visit({ signedByName: 'A. Okonkwa', signedByRole: 'Caretaker' });
+    const result = applyIntents(mirrored, [
+      intent('visit.sign', { visitId: 'visit-1', signedByName: 'B. Shah' }, '2026-12-17T12:00:00Z'),
+    ]);
+
+    expect(result.signedByRole).toBeNull();
+  });
+
+  it("leaves another visit's signature alone", () => {
+    const result = applyIntents(visit(), [
+      intent('visit.sign', { visitId: 'visit-2', signedByName: 'A. Okonkwo' }, '2026-12-17T11:20:00Z'),
+    ]);
+
+    expect(result.signedByName).toBeNull();
+  });
+
+  it('ignores a signature with no name, which is not a signature', () => {
+    const result = applyIntents(visit(), [
+      intent('visit.sign', { visitId: 'visit-1' }, '2026-12-17T11:20:00Z'),
+      intent('visit.sign', { visitId: 'visit-1', signedByName: '' }, '2026-12-17T11:21:00Z'),
+    ]);
+
+    expect(result.signedByName).toBeNull();
+    expect(result.signedAt).toBeNull();
+  });
+
+  it("does not move the visit's status: signing is not completing", () => {
+    const result = applyIntents(visit({ status: 'ON_SITE' }), [
+      intent('visit.sign', { visitId: 'visit-1', signedByName: 'A. Okonkwo' }, '2026-12-17T11:20:00Z'),
+    ]);
+
+    expect(result.status).toBe('ON_SITE');
   });
 });
 
@@ -272,6 +347,14 @@ describe('marking what is still unsent', () => {
 
     expect(hasUnsentVisitChange('visit-1', queued)).toBe(true);
     expect(hasUnsentVisitChange('visit-2', queued)).toBe(false);
+  });
+
+  it('counts a queued signature as an unsent visit change', () => {
+    expect(
+      hasUnsentVisitChange('visit-1', [
+        intent('visit.sign', { visitId: 'visit-1', signedByName: 'A. Okonkwo' }, '2026-12-17T11:20:00Z'),
+      ]),
+    ).toBe(true);
   });
 
   it('does not count a task change as a visit change', () => {

@@ -27,6 +27,7 @@ export type HandsetMutationName =
   | 'visit.travel'
   | 'visit.arrive'
   | 'visit.complete'
+  | 'visit.sign'
   | 'task.complete'
   | 'task.skip'
   | 'form.submit'
@@ -48,6 +49,12 @@ export interface VisitCompletePayload {
   outcome: HandsetVisitOutcome;
   outcomeNotes?: string;
   recommendation?: string;
+}
+
+export interface VisitSignPayload {
+  visitId: string;
+  signedByName: string;
+  signedByRole?: string;
 }
 
 export interface TaskCompletePayload {
@@ -136,6 +143,21 @@ export function applyIntents(
         break;
       }
 
+      case 'visit.sign': {
+        const payload = signPayload(intent.payload);
+        if (payload === null || payload.visitId !== visit.id) break;
+        // Latest wins, unlike every other field here, and it has to: a signature in the
+        // outbox was captured after whatever the mirror holds, because it has not been
+        // sent yet. An engineer who recaptured a smudged signature must see the new one.
+        next = {
+          ...next,
+          signedByName: payload.signedByName,
+          signedByRole: payload.signedByRole ?? null,
+          signedAt: intent.occurredAt,
+        };
+        break;
+      }
+
       case 'task.complete': {
         const payload = taskCompletePayload(intent.payload);
         if (payload === null) break;
@@ -199,7 +221,8 @@ export function hasUnsentVisitChange(
     if (
       intent.name !== 'visit.travel' &&
       intent.name !== 'visit.arrive' &&
-      intent.name !== 'visit.complete'
+      intent.name !== 'visit.complete' &&
+      intent.name !== 'visit.sign'
     ) {
       return false;
     }
@@ -273,6 +296,19 @@ function completePayload(value: unknown): VisitCompletePayload | null {
     ...(text(fields?.['recommendation']) === undefined
       ? {}
       : { recommendation: text(fields?.['recommendation']) }),
+  };
+}
+
+function signPayload(value: unknown): VisitSignPayload | null {
+  const fields = record(value);
+  const visitId = text(fields?.['visitId']);
+  const signedByName = text(fields?.['signedByName']);
+  if (visitId === undefined || signedByName === undefined) return null;
+  const signedByRole = text(fields?.['signedByRole']);
+  return {
+    visitId,
+    signedByName,
+    ...(signedByRole === undefined ? {} : { signedByRole }),
   };
 }
 

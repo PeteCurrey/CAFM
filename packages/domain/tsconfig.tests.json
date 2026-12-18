@@ -1,0 +1,11 @@
+{
+  // The tests may use Node — they run in vitest, and some of them have to: the only
+  // honest check on `deflate.ts` is to hand what it produces to `node:zlib` and require
+  // the bytes back. `src` may not, and `tsconfig.json` proves it by compiling with no
+  // `@types` and no DOM lib at all, because the Expo app has neither.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
+}

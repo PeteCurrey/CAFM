@@ -87,8 +87,14 @@ export default function Visit() {
     return <View style={styles.screen} />;
   }
 
-  const { visit, unsentTasks, unsentVisit, unsentPhotos } = view;
+  const { visit, unsentTasks, unsentVisit, unsentPhotos, unsentSignature } = view;
   const done = visit.status === 'COMPLETED' || visit.status === 'ABORTED';
+
+  const pad = () =>
+    router.push({
+      pathname: '/sign/[id]',
+      params: { id: visit.id, jobReference: visit.job.reference },
+    });
 
   const camera = (task?: HandsetTask) =>
     router.push({
@@ -221,9 +227,52 @@ export default function Visit() {
         </Text>
       </View>
 
+      <Text style={styles.heading}>Signature</Text>
+      <View style={styles.card}>
+        {visit.signedByName === null ? (
+          <Text style={styles.detail}>
+            {visit.arrivedAt === null
+              ? 'Available once you are on site.'
+              : 'Not signed yet.'}
+          </Text>
+        ) : (
+          <>
+            <Text style={styles.title}>{visit.signedByName}</Text>
+            {visit.signedByRole ? (
+              <Text style={styles.detail}>{visit.signedByRole}</Text>
+            ) : null}
+            <Text style={styles.detail}>
+              {visit.signedAt ? `Signed ${timeWords(visit.signedAt)}` : 'Signed'}
+            </Text>
+            {unsentSignature === null ? null : (
+              <Text style={styles.unsent}>
+                {unsentSignature.uploaded ? 'Telling the office' : 'Not sent yet'}
+              </Text>
+            )}
+            {unsentSignature?.rejection ? (
+              <Text style={styles.problem}>{unsentSignature.rejection}</Text>
+            ) : null}
+          </>
+        )}
+
+        {done || visit.arrivedAt === null ? null : (
+          <Button
+            label={visit.signedByName === null ? 'Get a signature' : 'Sign again'}
+            primary={visit.signedByName === null && visit.status === 'ON_SITE'}
+            onPress={pad}
+          />
+        )}
+      </View>
+
       {!done && visit.status === 'ON_SITE' ? (
         <View style={styles.card}>
           <Text style={styles.label}>Finish the visit</Text>
+          {visit.signedByName === null ? (
+            <Text style={styles.warn}>
+              Nobody has signed this off. You cannot collect a signature once you have
+              left site.
+            </Text>
+          ) : null}
           <TextInput
             style={styles.input}
             value={notes}
@@ -384,6 +433,19 @@ function statusWords(status: string): string {
   }
 }
 
+/**
+ * The time of day, in the handset's own timezone.
+ *
+ * Deliberately not the date: a signature an engineer is looking at was given minutes
+ * ago, on site, and "14:32" is what they would say. `toLocaleTimeString` with no locale
+ * follows the phone's settings, which is what an engineer has already chosen.
+ */
+function timeWords(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return 'just now';
+  return at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
+
 function taskWords(task: HandsetTask): string {
   switch (task.status) {
     case 'COMPLETED':
@@ -430,6 +492,8 @@ const styles = StyleSheet.create({
   detail: { color: colour.inkMuted, fontSize: 14, fontWeight: weight.light },
   access: { color: colour.ink, fontSize: 14, fontWeight: weight.light },
   unsent: { color: colour.inkFaint, fontSize: 13, fontWeight: weight.light },
+  warn: { color: colour.atRisk, fontSize: 13, fontWeight: weight.light },
+  problem: { color: colour.breached, fontSize: 13, fontWeight: weight.light },
   input: {
     color: colour.ink,
     fontSize: 15,

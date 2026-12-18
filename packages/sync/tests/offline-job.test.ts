@@ -70,7 +70,15 @@ function aFullJobsWork() {
       'm-06',
       JOB,
       'visit.sign',
-      { visitId: 'v1', signedBy: 'A. Okonkwo', signature: { $blob: 'signature-1' } },
+      {
+        visitId: 'v1',
+        signedByName: 'A. Okonkwo',
+        signedByRole: 'Store Manager',
+        storageKey: { $blob: 'signature-1' },
+        filename: 'signature.png',
+        mimeType: 'image/png',
+        sizeBytes: 48_221,
+      },
       '2026-12-16T09:41:00.000Z',
     ),
     mutation(
@@ -160,7 +168,10 @@ describe('a full job done in airplane mode', () => {
     });
 
     const signed = server.applied.find((a) => a.id === 'm-06');
-    expect(signed?.payload).toMatchObject({ signature: 's3://evidence/signature-1' });
+    expect(signed?.payload).toMatchObject({
+      storageKey: 's3://evidence/signature-1',
+      signedByName: 'A. Okonkwo',
+    });
 
     // And the answers the engineer typed are exactly what the server received.
     expect(form?.payload).toMatchObject({

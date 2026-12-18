@@ -3,6 +3,7 @@ import type { TenantDb } from '../db';
 import type { RequestContext } from '../auth';
 import { recordAudit } from '../audit';
 import { DomainError } from './jobs';
+import { attachEvidence } from './evidence';
 import { recomputeSlaTargets } from './sla';
 
 /**
@@ -383,6 +384,111 @@ export async function completeVisit(
   });
 
   return { jobStatus };
+}
+
+export interface SignVisitInput {
+  visitId: string;
+  /** As the person on site gave it. Not an account: the signer is usually the client's. */
+  signedByName: string;
+  /** Their position — "Store Manager", "Duty Engineer". Goes on the certificate. */
+  signedByRole?: string;
+  /** Where the signature image landed. Written by the upload endpoint, not the device. */
+  storageKey: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  checksum?: string;
+  at?: Date;
+  deviceId?: string;
+}
+
+/**
+ * Record a signature against a visit.
+ *
+ * The image is evidence like any other — same table, same storage, same retention — and
+ * the visit keeps a pointer to the one that counts plus the name beside it, so a list of
+ * signed visits never has to open a file.
+ *
+ * Two guards, both about what a signature *claims*. It has to be attached to an
+ * attendance that happened, because the whole assertion is that somebody on site put
+ * their name to the work; and the visit has to be live, because a signature arriving
+ * after the office aborted the attendance is a device replaying stale work, not a client
+ * signing. Neither is a formality: the output of this function is what a client is shown
+ * when they dispute a charge.
+ *
+ * Idempotent through the storage key, which is derived from the device's blob id: the
+ * same signature re-sent after a crash finds its own evidence row, leaves `signedAt`
+ * where it was and changes nothing. A *different* signature supersedes it — the engineer
+ * captured it again because the first was a smudge — and the superseded row is left in
+ * place rather than deleted, because an auditor asking what changed deserves an answer.
+ */
+export async function signVisit(
+  db: TenantDb,
+  ctx: RequestContext,
+  input: SignVisitInput,
+): Promise<{ evidenceId: string; replayed: boolean }> {
+  const at = input.at ?? new Date();
+  const signedByName = input.signedByName.trim();
+  if (signedByName.length === 0) {
+    throw new DomainError('A signature needs the name of whoever signed', 'signature_name_required');
+  }
+
+  const visit = await db.visit.findFirstOrThrow({
+    where: { id: input.visitId, orgId: ctx.orgId },
+    select: { status: true, arrivedAt: true, signedAt: true, signatureEvidenceId: true },
+  });
+
+  if (visit.status === 'ABORTED') {
+    throw new DomainError('An aborted visit cannot be signed off', 'visit_aborted');
+  }
+  if (visit.arrivedAt === null) {
+    throw new DomainError(
+      'A visit cannot be signed before anyone has arrived on site',
+      'visit_not_attended',
+    );
+  }
+
+  const { evidenceId, replayed } = await attachEvidence(db, ctx, {
+    kind: 'SIGNATURE',
+    storageKey: input.storageKey,
+    filename: input.filename,
+    mimeType: input.mimeType,
+    sizeBytes: input.sizeBytes,
+    ...(input.checksum === undefined ? {} : { checksum: input.checksum }),
+    visitId: input.visitId,
+    caption: signedByName,
+    capturedAt: at,
+    ...(input.deviceId === undefined ? {} : { deviceId: input.deviceId }),
+  });
+
+  // The same signature arriving twice must not move the time it was given. A different
+  // one is a new signing, and takes the current clock.
+  const superseding = visit.signatureEvidenceId !== evidenceId;
+
+  await db.visit.update({
+    where: { id: input.visitId },
+    data: {
+      signedByName,
+      signedByRole: input.signedByRole?.trim() ?? null,
+      signedAt: superseding ? at : (visit.signedAt ?? at),
+      signatureEvidenceId: evidenceId,
+    },
+  });
+
+  await recordAudit(db, ctx, {
+    action: 'visit.signed',
+    entityType: 'Visit',
+    entityId: input.visitId,
+    changes: {
+      signedByName,
+      signedByRole: input.signedByRole?.trim() ?? null,
+      evidenceId,
+      superseded: superseding ? visit.signatureEvidenceId : null,
+    },
+    actorKind: 'MOBILE',
+  });
+
+  return { evidenceId, replayed };
 }
 
 async function assertCompetency(

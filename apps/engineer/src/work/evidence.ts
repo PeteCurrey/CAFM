@@ -32,7 +32,7 @@ const FOLDER = 'evidence';
  */
 const PRUNE_AFTER_MS = 60 * 60_000;
 
-export interface KeptPhoto {
+export interface KeptFile {
   /** Also the upload's queue id and the `{ $blob: … }` name the mutation refers to. */
   blobId: string;
   /** Where it is now: the document directory, not the camera's cache. */
@@ -67,7 +67,7 @@ function directory(): Directory {
  * Separate from `attachPhoto` because the engineer gets to look at it first. A photograph
  * they reject is deleted by `discardPhoto` and never reaches the queue.
  */
-export function keepPhoto(cameraUri: string, format: 'jpg' | 'png'): KeptPhoto {
+export function keepPhoto(cameraUri: string, format: 'jpg' | 'png'): KeptFile {
   const blobId = randomUUID();
   const contentType = format === 'png' ? 'image/png' : 'image/jpeg';
   const taken = new File(cameraUri);
@@ -86,10 +86,33 @@ export function keepPhoto(cameraUri: string, format: 'jpg' | 'png'): KeptPhoto {
   };
 }
 
-/** Throw away a photograph the engineer did not want. */
-export function discardPhoto(photo: KeptPhoto): void {
-  const file = new File(photo.uri);
+/** Throw away a capture the engineer did not want. */
+export function discardFile(kept: KeptFile): void {
+  const file = new File(kept.uri);
   if (file.exists) file.delete();
+}
+
+/**
+ * Put a signature on disk, next to the photographs and under the same rules.
+ *
+ * The bytes arrive already rendered, from `signaturePng` in the domain package, so this
+ * does not know what a signature looks like — only that it is a PNG that must outlive
+ * the screen that produced it. Written synchronously: the pad is dismissed the moment
+ * this returns, and a half-written file would be a signature that uploads as garbage.
+ */
+export function keepSignature(bytes: Uint8Array): KeptFile {
+  const blobId = randomUUID();
+  const file = new File(directory(), `${blobId}.png`);
+  file.create({ overwrite: true });
+  file.writeSync(bytes);
+
+  return {
+    blobId,
+    uri: file.uri,
+    byteLength: bytes.byteLength,
+    contentType: 'image/png',
+    capturedAt: new Date().toISOString(),
+  };
 }
 
 /**
@@ -106,7 +129,7 @@ export function discardPhoto(photo: KeptPhoto): void {
  */
 export async function attachPhoto(input: {
   visit: HandsetVisit;
-  photo: KeptPhoto;
+  photo: KeptFile;
   taskId?: string | null;
   caption?: string | null;
 }): Promise<void> {
@@ -148,6 +171,110 @@ export async function attachPhoto(input: {
 
   // Durable already, so sending is opportunistic. The engineer is not kept waiting.
   void engine.flush().catch(() => {});
+}
+
+/**
+ * Queue a signature against a visit.
+ *
+ * The same two entries in the same order as a photograph, and for the same reason — but
+ * one mutation rather than two steps, because `visit.sign` both files the image and
+ * records who signed. Splitting them would leave a window in which the office holds a
+ * signature image belonging to nobody.
+ */
+export async function attachSignature(input: {
+  visit: HandsetVisit;
+  signature: KeptFile;
+  signedByName: string;
+  signedByRole?: string | null;
+}): Promise<void> {
+  const engine = await syncEngine();
+  const stream = input.visit.job.id;
+  const { signature } = input;
+  const role = input.signedByRole?.trim() ?? '';
+
+  await engine.enqueue({
+    type: 'upload',
+    id: signature.blobId,
+    stream,
+    localUri: signature.uri,
+    contentType: signature.contentType,
+    byteLength: signature.byteLength,
+    capturedAt: signature.capturedAt,
+  });
+
+  await engine.enqueue({
+    type: 'mutation',
+    id: randomUUID(),
+    stream,
+    name: 'visit.sign',
+    payload: {
+      visitId: input.visit.id,
+      signedByName: input.signedByName.trim(),
+      ...(role.length === 0 ? {} : { signedByRole: role }),
+      storageKey: { $blob: signature.blobId },
+      filename: `${signature.blobId}.png`,
+      mimeType: signature.contentType,
+      sizeBytes: signature.byteLength,
+    },
+    occurredAt: signature.capturedAt,
+  });
+
+  void engine.flush().catch(() => {});
+}
+
+export interface UnsentSignature {
+  blobId: string;
+  uri: string | null;
+  signedByName: string;
+  signedAt: string;
+  /** True once the bytes have landed and only the sign mutation is still queued. */
+  uploaded: boolean;
+  rejection: string | null;
+}
+
+/**
+ * The signature for one visit that the office has not got yet, if there is one.
+ *
+ * The last one wins, because recapturing a smudge queues a second and the engineer is
+ * looking at the one they just gave — which is also what the server will end up with,
+ * since the stream is delivered in order.
+ */
+export function unsentSignatureIn(
+  entries: readonly StoredEntry[],
+  visitId: string,
+): UnsentSignature | null {
+  const uploads = new Map<string, StoredEntry>();
+  for (const record of entries) {
+    if (record.entry.type === 'upload') uploads.set(record.entry.id, record);
+  }
+
+  let found: UnsentSignature | null = null;
+
+  for (const record of entries) {
+    if (record.entry.type !== 'mutation') continue;
+    if (record.entry.name !== 'visit.sign') continue;
+
+    const payload = record.entry.payload;
+    if (!isJsonObject(payload)) continue;
+    if (payload['visitId'] !== visitId) continue;
+
+    const blob = payload['storageKey'];
+    if (!isBlobPlaceholder(blob)) continue;
+
+    const name = payload['signedByName'];
+    const upload = uploads.get(blob.$blob);
+
+    found = {
+      blobId: blob.$blob,
+      uri: upload?.entry.type === 'upload' ? upload.entry.localUri : localUriFor(blob.$blob),
+      signedByName: typeof name === 'string' ? name : '',
+      signedAt: record.entry.occurredAt,
+      uploaded: upload === undefined,
+      rejection: record.rejection?.message ?? upload?.rejection?.message ?? null,
+    };
+  }
+
+  return found;
 }
 
 /**

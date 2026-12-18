@@ -273,6 +273,11 @@ export interface JobDetail {
     outcome: string | null;
     outcomeNotes: string | null;
     recommendation: string | null;
+    signedByName: string | null;
+    signedByRole: string | null;
+    signedAt: Date | null;
+    /** The signature image, for the download route. Null where nobody signed. */
+    signatureEvidenceId: string | null;
     attendees: string[];
     taskCount: number;
     completedTaskCount: number;
@@ -307,6 +312,8 @@ export async function getJobDetail(
           id: true, sequence: true, status: true, plannedStartAt: true,
           travelStartedAt: true, arrivedAt: true, departedAt: true,
           outcome: true, outcomeNotes: true, recommendation: true,
+          signedByName: true, signedByRole: true, signedAt: true,
+          signatureEvidenceId: true,
           assignments: {
             select: {
               user: { select: { name: true } },
@@ -376,6 +383,10 @@ export async function getJobDetail(
       outcome: v.outcome,
       outcomeNotes: v.outcomeNotes,
       recommendation: v.recommendation,
+      signedByName: v.signedByName,
+      signedByRole: v.signedByRole,
+      signedAt: v.signedAt,
+      signatureEvidenceId: v.signatureEvidenceId,
       attendees: v.assignments
         .map((a) => a.user?.name ?? a.subcontractor?.name)
         .filter((n): n is string => !!n),

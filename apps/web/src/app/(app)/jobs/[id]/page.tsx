@@ -59,7 +59,8 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
   // A separate read behind its own permission, rather than a join onto the job: a role
   // that may see a job does not automatically get the photographs of what was inside the
   // plant room, and `requirePage` would 403 the whole page for a role that lacks it.
-  const evidence = (await canAny(['evidence.read']))
+  const canReadEvidence = await canAny(['evidence.read']);
+  const evidence = canReadEvidence
     ? await requirePage('evidence.read', (db, ctx) => getJobEvidence(db, ctx, id))
     : [];
 
@@ -192,6 +193,36 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                       <p className="mt-1 text-sm text-[var(--color-at-risk)]">
                         Recommendation: {visit.recommendation}
                       </p>
+                    ) : null}
+
+                    {visit.signedByName ? (
+                      <div className="mt-4 flex items-end gap-4 border-t border-[var(--color-line)] pt-4">
+                        {visit.signatureEvidenceId && canReadEvidence ? (
+                          /* eslint-disable-next-line @next/next/no-img-element --
+                             as in the evidence grid: next/image would put one tenant's
+                             private derivative in a cache shared with every other. */
+                          <img
+                            src={`/api/evidence/${visit.signatureEvidenceId}`}
+                            alt={`Signature of ${visit.signedByName}`}
+                            className="h-14 w-auto max-w-[220px] object-contain object-left"
+                          />
+                        ) : null}
+                        <div>
+                          <span className="label">Signed by</span>
+                          <p className="text-sm">
+                            {visit.signedByName}
+                            {visit.signedByRole ? (
+                              <span className="text-[var(--color-ink-muted)]">
+                                {' '}
+                                · {visit.signedByRole}
+                              </span>
+                            ) : null}
+                          </p>
+                          {visit.signedAt ? (
+                            <p className="data text-xs">{formatInstant(visit.signedAt, tz)}</p>
+                          ) : null}
+                        </div>
+                      </div>
                     ) : null}
                   </li>
                 ))}

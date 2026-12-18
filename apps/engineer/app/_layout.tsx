@@ -28,6 +28,21 @@ export default function RootLayout() {
           name="camera"
           options={{ headerShown: false, presentation: 'modal', animation: 'slide_from_bottom' }}
         />
+        {/*
+          Also a modal, for a different reason: the pad is handed to someone who does not
+          work here. A back arrow to the engineer's day is the wrong thing to put in
+          front of a client, and `gestureEnabled: false` keeps a stray swipe from
+          dismissing the pad mid-signature.
+        */}
+        <Stack.Screen
+          name="sign/[id]"
+          options={{
+            headerShown: false,
+            presentation: 'modal',
+            animation: 'slide_from_bottom',
+            gestureEnabled: false,
+          }}
+        />
       </Stack>
     </SafeAreaProvider>
   );

@@ -91,6 +91,8 @@ packages/domain/src/ppm.ts        maintenance recurrence and compliance state
 packages/domain/src/costing.ts    cost lines and job margin
 packages/domain/src/permissions.ts  roles → permissions
 packages/domain/src/scanning.ts   decoding scans, and which scan sources a handset has
+packages/domain/src/signature.ts  points in, a PNG out; and the floor on what counts
+packages/domain/src/deflate.ts    enough DEFLATE to write that PNG, and nothing more
 packages/domain/tests/            pure-function tests; exhaustive by design
 packages/sync/src/engine.ts       the offline outbox: ordered streams, backoff, parking
 packages/sync/src/types.ts        the storage and transport seams the app implements
@@ -101,9 +103,10 @@ packages/sync/tests/offline-job.test.ts  the Phase 2 exit criterion, as a test
 apps/engineer/app/              the handset screens (expo-router)
 apps/engineer/app/visit/[id].tsx  one attendance: tasks, plant, and the buttons
 apps/engineer/app/camera.tsx    the viewfinder, and the caption before it is queued
+apps/engineer/app/sign/[id].tsx  the pad, handed to the client, and who they are
 apps/engineer/src/sync/         the SQLite queue, the HTTP transport and the file sender
 apps/engineer/src/work/         the pull, the mirror, and what an engineer can record
-apps/engineer/src/work/evidence.ts  photographs: kept on disk until the server has them
+apps/engineer/src/work/evidence.ts  photos and signatures: on disk until the server has them
 apps/engineer/src/auth/         the keychain: device id, session token, handover
 apps/engineer/src/scanning/     which transports this build actually has
 apps/engineer/src/theme.ts      generated from the web tokens — edit globals.css, not this
@@ -116,6 +119,16 @@ still fail a build: the web one in `apps/web`, the handset one in `packages/doma
 `moduleResolution: "bundler"`, which is the declaration that something always bundles
 these files and nothing runs them as plain Node ESM — so the extension buys nothing and
 costs a bundler.
+
+A signature is rasterised **on the device, by a pure function**, rather than captured
+from the screen. `signaturePng` takes the points and returns PNG bytes, so the artefact an
+auditor opens is identical whatever phone produced it, and every pixel of it is testable
+without one — which is the only reason the alternative was not taken, since a screen
+capture is three lines and a native module. `deflate.ts` exists for the same reason and is
+held to the same bar: `tests/deflate.test.ts` hands everything it produces to `node:zlib`
+and requires the bytes back, and `tests/signature.test.ts` decodes the PNG it writes,
+CRCs included. Both test files are typechecked by `tsconfig.tests.json`, which is the only
+place in this package where Node types exist — `src` still compiles with none.
 
 `packages/domain` is pure: no Prisma, no `fetch`, no clock reads except through an argument.
 That is what makes it cheap to test exhaustively, and it is where the rules that must not
