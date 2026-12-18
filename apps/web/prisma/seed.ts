@@ -111,6 +111,16 @@ interface VisitSpec {
   plannedEndAt: Date;
   travelStartedAt?: Date;
   arrivedAt?: Date;
+  /**
+   * Where the handset said it was when it arrived.
+   *
+   * Three of the seeded visits carry one, deliberately spread across the verdicts
+   * `corroborateArrival` can give: a fix at the site, one too rough to read, and one at a
+   * gatehouse half a kilometre from the plant. Nothing in the system behaves differently
+   * because of any of them — see ADR 0008 — so the only way to see that the wording is
+   * right is to have all three on a screen.
+   */
+  arrival?: { latitude: number; longitude: number; accuracyM?: number; mocked?: boolean };
   departedAt?: Date;
   outcome?: VisitOutcome;
   outcomeNotes?: string;
@@ -584,6 +594,8 @@ async function main() {
             orgId: entirefm.id, sequence: index + 1, status: v.status,
             plannedStartAt: v.plannedStartAt, plannedEndAt: v.plannedEndAt,
             travelStartedAt: v.travelStartedAt, arrivedAt: v.arrivedAt, departedAt: v.departedAt,
+            arrivalLatitude: v.arrival?.latitude, arrivalLongitude: v.arrival?.longitude,
+            arrivalAccuracyM: v.arrival?.accuracyM, arrivalMocked: v.arrival?.mocked,
             outcome: v.outcome, outcomeNotes: v.outcomeNotes, recommendation: v.recommendation,
             assignments: v.assignee
               ? { create: [{ orgId: entirefm.id, isPrimary: true, ...v.assignee }] }
@@ -617,6 +629,9 @@ async function main() {
         status: 'COMPLETED',
         plannedStartAt: londonAt(-2, 13, 0), plannedEndAt: londonAt(-2, 15, 0),
         travelStartedAt: londonAt(-2, 12, 20), arrivedAt: londonAt(-2, 13, 5), departedAt: londonAt(-2, 14, 40),
+        // Thirty metres from the site's recorded position, well inside its own accuracy:
+        // the ordinary case, and the one that makes the attendance unarguable.
+        arrival: { latitude: 53.79677, longitude: -1.5429, accuracyM: 11, mocked: false },
         outcome: 'PARTS_ON_ORDER',
         outcomeNotes: 'Zone 4 loop fault traced to a failed detector base in the stockroom. Base ordered.',
         recommendation: 'Replace detector base. Consider loop survey — three bases now replaced in twelve months.',
@@ -688,6 +703,10 @@ async function main() {
         status: 'ON_SITE',
         plannedStartAt: londonAt(0, 11, 30), plannedEndAt: londonAt(0, 13, 30),
         travelStartedAt: londonAt(0, 10, 45), arrivedAt: londonAt(0, 11, 35),
+        // A rough fix from a rooftop plant deck between two cores: 300 m out, give or
+        // take 450. It reads as uncertain, which is the honest answer and the one the
+        // office must not be invited to read as a contradiction.
+        arrival: { latitude: 53.4163, longitude: -1.4119, accuracyM: 450, mocked: false },
         assignee: engineer(dave, 'hvac-engineer'),
       },
     ],
@@ -706,6 +725,10 @@ async function main() {
         plannedStartAt: plusMinutes(liftStart, 120), plannedEndAt: plusMinutes(liftStart, 240),
         travelStartedAt: plusMinutes(liftStart, 100), arrivedAt: plusMinutes(liftStart, 125),
         departedAt: plusMinutes(liftStart, 225),
+        // Signed in at the service yard on the far side of the block, 550 m from the
+        // position the address geocoded to, and precise about it. Reads as away — which
+        // is a fact about two coordinates and not an accusation about an engineer.
+        arrival: { latitude: 53.8014, longitude: -1.5429, accuracyM: 8, mocked: false },
         outcome: 'RETURN_REQUIRED',
         outcomeNotes: 'Levelling fault reproduced; encoder signal intermittent.',
         recommendation: 'Replace the car encoder.',

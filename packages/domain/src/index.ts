@@ -11,5 +11,6 @@ export * from './ppm';
 export * from './costing';
 export * from './permissions';
 export * from './scanning';
+export * from './geo';
 export * from './handset';
 export * from './handset-intent';

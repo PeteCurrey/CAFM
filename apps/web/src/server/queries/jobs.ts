@@ -1,3 +1,4 @@
+import { corroborateArrival, type ArrivalVerdict } from '@cafm/domain/geo';
 import { slaState, type SlaState } from '@cafm/domain/coverage';
 import type { JobPriority, JobStatus, JobType } from '../../../generated/prisma/enums';
 import type { Prisma } from '../../../generated/prisma/client';
@@ -278,6 +279,18 @@ export interface JobDetail {
     signedAt: Date | null;
     /** The signature image, for the download route. Null where nobody signed. */
     signatureEvidenceId: string | null;
+    /**
+     * What the arrival position, if there was one, says about the arrival.
+     *
+     * A verdict and not the raw coordinates: the office needs to know whether the
+     * attendance stands up, and `corroborateArrival` is the one place that decides it,
+     * so handing a page two numbers to compare itself would be a second implementation
+     * of the rule. ADR 0008 is explicit that this never gates anything — it is read by
+     * a person, in a dispute, beside the signature.
+     */
+    arrival: ArrivalVerdict;
+    /** The OS's own word that the position came from a mock provider. Rarely true. */
+    arrivalMocked: boolean | null;
     attendees: string[];
     taskCount: number;
     completedTaskCount: number;
@@ -300,7 +313,12 @@ export async function getJobDetail(
       attendDueAt: true, attendedAt: true,
       fixDueAt: true, fixedAt: true,
       client: { select: { id: true, name: true } },
-      site: { select: { id: true, name: true, addressLine1: true, postcode: true, accessNotes: true } },
+      site: {
+        select: {
+          id: true, name: true, addressLine1: true, postcode: true, accessNotes: true,
+          latitude: true, longitude: true,
+        },
+      },
       contract: { select: { id: true, reference: true, name: true } },
       asset: { select: { id: true, name: true, assetTag: true, categoryCode: true } },
       clockStops: {
@@ -314,6 +332,8 @@ export async function getJobDetail(
           outcome: true, outcomeNotes: true, recommendation: true,
           signedByName: true, signedByRole: true, signedAt: true,
           signatureEvidenceId: true,
+          arrivalLatitude: true, arrivalLongitude: true,
+          arrivalAccuracyM: true, arrivalMocked: true,
           assignments: {
             select: {
               user: { select: { name: true } },
@@ -387,6 +407,18 @@ export async function getJobDetail(
       signedByRole: v.signedByRole,
       signedAt: v.signedAt,
       signatureEvidenceId: v.signatureEvidenceId,
+      arrival: corroborateArrival({
+        fix:
+          v.arrivalLatitude === null || v.arrivalLongitude === null
+            ? null
+            : { latitude: v.arrivalLatitude, longitude: v.arrivalLongitude },
+        accuracyM: v.arrivalAccuracyM,
+        site:
+          job.site.latitude === null || job.site.longitude === null
+            ? null
+            : { latitude: job.site.latitude, longitude: job.site.longitude },
+      }),
+      arrivalMocked: v.arrivalMocked,
       attendees: v.assignments
         .map((a) => a.user?.name ?? a.subcontractor?.name)
         .filter((n): n is string => !!n),

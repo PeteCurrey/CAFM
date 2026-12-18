@@ -216,7 +216,7 @@ function aFullJobsWork(): (Mutation | Upload)[] {
 
   return [
     { type: 'mutation', id: 'm-01', stream, name: 'visit.travel', occurredAt: '2026-12-16T08:12:00.000Z', payload: { visitId: fixture.visitId } },
-    { type: 'mutation', id: 'm-02', stream, name: 'visit.arrive', occurredAt: '2026-12-16T08:47:00.000Z', payload: { visitId: fixture.visitId, latitude: 53.7997, longitude: -1.5492 } },
+    { type: 'mutation', id: 'm-02', stream, name: 'visit.arrive', occurredAt: '2026-12-16T08:47:00.000Z', payload: { visitId: fixture.visitId, latitude: 53.7997, longitude: -1.5492, accuracyM: 14, mocked: false } },
     { type: 'mutation', id: 'm-03', stream, name: 'task.complete', occurredAt: '2026-12-16T09:05:00.000Z', payload: { taskId: fixture.taskOneId } },
     { type: 'mutation', id: 'm-04', stream, name: 'task.complete', occurredAt: '2026-12-16T09:20:00.000Z', payload: { taskId: fixture.taskTwoId } },
 
@@ -437,6 +437,12 @@ describe('what the screen promised and what the server recorded', () => {
     status: visit.status,
     travelStartedAt: visit.travelStartedAt,
     arrivedAt: visit.arrivedAt,
+    // The position too: `applyIntents` lays it over the mirror itself, so it is a second
+    // implementation of the same rule and exactly the kind of thing this test exists for.
+    arrivalLatitude: visit.arrivalLatitude,
+    arrivalLongitude: visit.arrivalLongitude,
+    arrivalAccuracyM: visit.arrivalAccuracyM,
+    arrivalMocked: visit.arrivalMocked,
     departedAt: visit.departedAt,
     outcome: visit.outcome,
     outcomeNotes: visit.outcomeNotes,

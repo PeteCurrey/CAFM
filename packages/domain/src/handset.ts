@@ -154,6 +154,19 @@ export interface HandsetVisit {
   plannedEndAt: string | null;
   travelStartedAt: string | null;
   arrivedAt: string | null;
+  /**
+   * Where the handset thought it was when it arrived, if it knew.
+   *
+   * Sent back down so the engineer can see what was recorded about them — a position
+   * taken from someone and never shown to them is surveillance, and this one is going to
+   * be read out in a dispute about an attendance SLA. The device already holds the site's
+   * coordinates, so it can say "30 m from the site" without asking the server to.
+   */
+  arrivalLatitude: number | null;
+  arrivalLongitude: number | null;
+  arrivalAccuracyM: number | null;
+  /** Null means the device never said, which is not the same as "genuine". */
+  arrivalMocked: boolean | null;
   departedAt: string | null;
   outcome: HandsetVisitOutcome | null;
   outcomeNotes: string | null;

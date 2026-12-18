@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { canAny, requirePage, requirePageAny } from '../../../../server/auth';
 import { getJobEvidence } from '../../../../server/queries/evidence';
-import { getJobDetail } from '../../../../server/queries/jobs';
+import { getJobDetail, type JobDetail } from '../../../../server/queries/jobs';
+import { formatMetres } from '@cafm/domain/geo';
 import { getOrgSummary } from '../../../../server/queries/org';
 import { loadBoard } from '../../../../server/queries/schedule';
 import { JOB_READ_ANY } from '@cafm/domain/permissions';
@@ -182,6 +183,18 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
                       ))}
                     </dl>
 
+                    {visit.arrivedAt !== null ? (
+                      <p
+                        className={`mt-3 text-xs ${
+                          arrivalTone(visit) === 'warn'
+                            ? 'text-[var(--color-at-risk)]'
+                            : 'text-[var(--color-ink-muted)]'
+                        }`}
+                      >
+                        {arrivalLine(visit)}
+                      </p>
+                    ) : null}
+
                     {visit.outcome ? (
                       <p className="mt-3 text-sm">
                         <span className="text-[var(--color-ink-muted)]">Outcome: </span>
@@ -356,4 +369,68 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       </div>
     </div>
   );
+}
+
+/**
+ * Whether the arrival position deserves a second look.
+ *
+ * Only two things warrant one: a position that is genuinely away from the site, and a
+ * position the operating system itself flagged as mocked. Everything else — no position,
+ * a site with no coordinates, a fix too rough to read — is ordinary and is stated in the
+ * muted voice the rest of this card uses. A warning tone on "no location recorded" would
+ * train the office to read a basement as a lie.
+ */
+function arrivalTone(visit: JobDetail['visits'][number]): 'quiet' | 'warn' {
+  if (visit.arrivalMocked === true) return 'warn';
+  return visit.arrival.kind === 'away' ? 'warn' : 'quiet';
+}
+
+/**
+ * One line of fact about where the handset was. Never a conclusion.
+ *
+ * The office reads this beside the signature when a client disputes an attendance, so it
+ * says what was recorded and how well, and leaves the judgement to the person. ADR 0008
+ * is the reasoning: a location corroborates an arrival, it never gates one, and nothing
+ * in the system should read as though it did.
+ */
+function arrivalLine(visit: JobDetail['visits'][number]): string {
+  const mocked = visit.arrivalMocked === true ? ' The device reported a mock location.' : '';
+
+  switch (visit.arrival.kind) {
+    case 'not_recorded':
+      return 'Arrival location: none recorded.' + mocked;
+    case 'site_not_located':
+      return 'Arrival location recorded, but this site has no coordinates to compare it to.' + mocked;
+    case 'at_site':
+      return (
+        `Arrival location ${formatMetres(visit.arrival.distanceM)} from the site` +
+        `${accuracyNote(visit.arrival.accuracyM)}.` +
+        mocked
+      );
+    case 'uncertain':
+      return (
+        `Arrival location ${formatMetres(visit.arrival.distanceM)} from the site` +
+        `${accuracyNote(visit.arrival.accuracyM)} — too rough to confirm or contradict.` +
+        mocked
+      );
+    case 'away': {
+      // The floor is only worth saying where the accuracy is loose enough to make it tell
+      // you something the distance did not: a fix 2 km out with 1.5 km of error is still
+      // away, but only by 500 m, and that is the number a dispute turns on. At eight
+      // metres of error it is the same fact twice, and a line that pads itself stops
+      // being read. Half the distance is the line — below that the margin is noise.
+      const { distanceM, nearestM, accuracyM } = visit.arrival;
+      const floor =
+        nearestM < distanceM / 2 ? `, at least ${formatMetres(nearestM)} away` : '';
+      return (
+        `Arrival location ${formatMetres(distanceM)} from the site${floor}` +
+        `${accuracyNote(accuracyM)}.` +
+        mocked
+      );
+    }
+  }
+}
+
+function accuracyNote(accuracyM: number | null): string {
+  return accuracyM === null ? ', accuracy unknown' : ` (±${formatMetres(accuracyM)})`;
 }

@@ -9,7 +9,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import type { HandsetTask, HandsetVisitOutcome } from '@cafm/domain';
+import type { HandsetTask, HandsetVisit, HandsetVisitOutcome } from '@cafm/domain';
+import { corroborateArrival, formatMetres } from '@cafm/domain';
 import {
   completeTask,
   completeVisit,
@@ -124,6 +125,9 @@ export default function Visit() {
             .filter((line) => line !== null && line.length > 0)
             .join(', ')}
         </Text>
+        {visit.arrivedAt !== null ? (
+          <Text style={styles.detail}>{arrivalWords(visit)}</Text>
+        ) : null}
         {visit.site.accessNotes ? (
           <>
             <Text style={styles.label}>Access</Text>
@@ -413,6 +417,46 @@ const OUTCOME_WORDS: Record<HandsetVisitOutcome, string> = {
 
 function outcomeWords(outcome: HandsetVisitOutcome): string {
   return OUTCOME_WORDS[outcome];
+}
+
+/**
+ * What the handset recorded about where the engineer was when they arrived.
+ *
+ * Shown to the engineer, plainly, because this is a position taken from a person: one
+ * that may later be read out in a dispute about an attendance SLA. Saying nothing would
+ * make it surveillance, and saying it in the office's language — "corroborated" — would
+ * make it sound like a verdict on them. The verdict belongs to whoever reads the
+ * certificate; the engineer gets the fact.
+ *
+ * Never a reproach, either. `away` is a real and ordinary thing: a gatehouse half a mile
+ * from the plant, a site whose recorded coordinates are the client's head office. The
+ * wording says what the numbers say and stops there.
+ */
+function arrivalWords(visit: HandsetVisit): string {
+  const verdict = corroborateArrival({
+    fix:
+      visit.arrivalLatitude === null || visit.arrivalLongitude === null
+        ? null
+        : { latitude: visit.arrivalLatitude, longitude: visit.arrivalLongitude },
+    accuracyM: visit.arrivalAccuracyM,
+    site:
+      visit.site.latitude === null || visit.site.longitude === null
+        ? null
+        : { latitude: visit.site.latitude, longitude: visit.site.longitude },
+  });
+
+  switch (verdict.kind) {
+    case 'not_recorded':
+      return 'Arrived. No location recorded.';
+    case 'site_not_located':
+      return 'Arrived. Location recorded; this site has no coordinates to compare it to.';
+    case 'at_site':
+      return `Arrived at the site, ${formatMetres(verdict.distanceM)} from its recorded position.`;
+    case 'uncertain':
+      return `Arrived. Location was ${formatMetres(verdict.distanceM)} from the site, too rough to say more.`;
+    case 'away':
+      return `Arrived. Location was ${formatMetres(verdict.distanceM)} from the site.`;
+  }
 }
 
 function statusWords(status: string): string {

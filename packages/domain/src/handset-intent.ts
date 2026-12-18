@@ -42,6 +42,10 @@ export interface VisitArrivePayload {
   /** Corroborates attendance where the device allowed it. Absent is normal. */
   latitude?: number;
   longitude?: number;
+  /** The device's error estimate in metres. Absent where the API gave none. */
+  accuracyM?: number;
+  /** The operating system's own word that this came from a mock provider. */
+  mocked?: boolean;
 }
 
 export interface VisitCompletePayload {
@@ -120,13 +124,26 @@ export function applyIntents(
       }
 
       case 'visit.arrive': {
-        const payload = visitPayload(intent.payload);
+        const payload = arrivePayload(intent.payload);
         if (payload?.visitId !== visit.id) break;
         // Earliest wins, exactly as the service does on a replay. An engineer who arrived
         // at 09:05 and whose handset re-sent at 11:00 did not arrive at 11:00, and the
         // screen must not imply otherwise while the office will record 09:05.
+        //
+        // The position goes with the arrival it was taken at, so it is only laid over
+        // where the mirror has none — the server keeps the first arrival's fix and
+        // discards a later one, and the overlay has to tell the same story.
+        const unlocated = next.arrivalLatitude === null || next.arrivalLongitude === null;
         next = advance(next, 'ON_SITE', {
           arrivedAt: earliest(next.arrivedAt, intent.occurredAt),
+          ...(unlocated && payload.latitude !== undefined && payload.longitude !== undefined
+            ? {
+                arrivalLatitude: payload.latitude,
+                arrivalLongitude: payload.longitude,
+                arrivalAccuracyM: payload.accuracyM ?? null,
+                arrivalMocked: payload.mocked ?? null,
+              }
+            : {}),
         });
         break;
       }
@@ -280,6 +297,35 @@ function visitPayload(value: unknown): { visitId: string } | null {
   const fields = record(value);
   const visitId = text(fields?.['visitId']);
   return visitId === undefined ? null : { visitId };
+}
+
+function finite(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * The arrival, and the position if one came with it.
+ *
+ * A malformed position is dropped and the arrival is kept. Losing the overlay's
+ * corroboration line is a cosmetic failure; losing the arrival is an engineer watching
+ * the button they pressed undo itself.
+ */
+function arrivePayload(value: unknown): VisitArrivePayload | null {
+  const fields = record(value);
+  const visitId = text(fields?.['visitId']);
+  if (visitId === undefined) return null;
+
+  const latitude = finite(fields?.['latitude']);
+  const longitude = finite(fields?.['longitude']);
+  const accuracyM = finite(fields?.['accuracyM']);
+  const mocked = fields?.['mocked'];
+
+  return {
+    visitId,
+    ...(latitude !== undefined && longitude !== undefined ? { latitude, longitude } : {}),
+    ...(accuracyM !== undefined && accuracyM >= 0 ? { accuracyM } : {}),
+    ...(typeof mocked === 'boolean' ? { mocked } : {}),
+  };
 }
 
 function completePayload(value: unknown): VisitCompletePayload | null {

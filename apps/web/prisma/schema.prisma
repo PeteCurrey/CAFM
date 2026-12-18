@@ -1027,9 +1027,17 @@ model Visit {
   outcomeNotes     String?
   /// Engineer's recommendation, surfaced to the client and used to raise remedials.
   recommendation   String?
-  /// Captured where the device allowed it; used to corroborate arrival.
+  /// Captured where the device allowed it; used to corroborate arrival, never to gate
+  /// it — see docs/decisions/0008-arrival-location-corroborates.md.
   arrivalLatitude  Float?
   arrivalLongitude Float?
+  /// The handset's own estimate of its error, in metres. Without it a position cannot be
+  /// read: 200 m from the site means nothing until you know whether it is +/- 15 or +/- 900.
+  arrivalAccuracyM Float?
+  /// True where the operating system told us the position came from a mock provider or a
+  /// simulator. Recorded rather than acted on: a flagged fix is a conversation, and an
+  /// unflagged one is not proof of anything either, which is the whole point of ADR 0008.
+  arrivalMocked   Boolean?
 
   /// Who signed the work off on site, and when. The image itself is Evidence, below:
   /// these are here so that a visit can be listed as signed without reading the file.

@@ -95,6 +95,7 @@ packages/domain/src/ppm.ts        maintenance recurrence and compliance state
 packages/domain/src/costing.ts    cost lines and job margin
 packages/domain/src/permissions.ts  roles → permissions
 packages/domain/src/scanning.ts   decoding scans, and which scan sources a handset has
+packages/domain/src/geo.ts         distance, and what an arrival position is worth
 packages/domain/src/signature.ts  points in, a PNG out; and the floor on what counts
 packages/domain/src/deflate.ts    enough DEFLATE to write that PNG, and nothing more
 packages/domain/tests/            pure-function tests; exhaustive by design
@@ -111,6 +112,7 @@ apps/engineer/app/sign/[id].tsx  the pad, handed to the client, and who they are
 apps/engineer/src/sync/         the SQLite queue, the HTTP transport and the file sender
 apps/engineer/src/work/         the pull, the mirror, and what an engineer can record
 apps/engineer/src/work/evidence.ts  photos and signatures: on disk until the server has them
+apps/engineer/src/work/location.ts  where the handset is, if it can say so in six seconds
 apps/engineer/src/auth/         the keychain: device id, session token, handover
 apps/engineer/src/scanning/     which transports this build actually has
 apps/engineer/src/theme.ts      generated from the web tokens — edit globals.css, not this
@@ -123,6 +125,20 @@ still fail a build: the web one in `apps/web`, the handset one in `packages/doma
 `moduleResolution: "bundler"`, which is the declaration that something always bundles
 these files and nothing runs them as plain Node ESM — so the extension buys nothing and
 costs a bundler.
+
+An arrival position **corroborates an attendance and never gates one**. The handset sends
+a fix where it can get one in a few seconds; `transitionVisit` stores it on the first
+arrival only; `corroborateArrival` in `packages/domain/src/geo.ts` is the single place that
+says what it is worth, and it is an interval judgement — a fix 600 m out with ±800 m of
+claimed accuracy reads as uncertain, not as away. Nothing is conditional on any of it: no
+arrival is refused, no SLA moves, no engineer is flagged. GPS fails in exactly the places
+this business works, site coordinates are geocoded from addresses and frequently wrong, and
+an arrival button that can refuse is one an engineer learns to press in the car park — where
+the sky is, and where they are not. Accuracy is stored because a distance is unreadable
+without it, and `arrivalMocked` is recorded rather than acted on, with null meaning "the
+device never said" rather than "genuine". The engineer is shown what was recorded about
+them, on the visit screen, in plain words. See
+`docs/decisions/0008-arrival-location-corroborates.md`.
 
 A signature is rasterised **on the device, by a pure function**, rather than captured
 from the screen. `signaturePng` takes the points and returns PNG bytes, so the artefact an

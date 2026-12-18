@@ -226,6 +226,10 @@ function toVisit(row: {
   plannedEndAt: Date | null;
   travelStartedAt: Date | null;
   arrivedAt: Date | null;
+  arrivalLatitude: number | null;
+  arrivalLongitude: number | null;
+  arrivalAccuracyM: number | null;
+  arrivalMocked: boolean | null;
   departedAt: Date | null;
   outcome: VisitOutcome | null;
   outcomeNotes: string | null;
@@ -286,6 +290,10 @@ function toVisit(row: {
     plannedEndAt: iso(row.plannedEndAt),
     travelStartedAt: iso(row.travelStartedAt),
     arrivedAt: iso(row.arrivedAt),
+    arrivalLatitude: row.arrivalLatitude,
+    arrivalLongitude: row.arrivalLongitude,
+    arrivalAccuracyM: row.arrivalAccuracyM,
+    arrivalMocked: row.arrivalMocked,
     departedAt: iso(row.departedAt),
     outcome: row.outcome,
     outcomeNotes: row.outcomeNotes,

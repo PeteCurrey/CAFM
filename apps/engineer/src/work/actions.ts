@@ -6,6 +6,7 @@ import type {
 } from '@cafm/domain';
 import type { JsonValue } from '@cafm/sync';
 import { syncEngine } from '../sync/client';
+import { arrivalFix } from './location';
 
 /**
  * What an engineer can do to a visit from the handset.
@@ -52,11 +53,23 @@ export async function startTravel(visit: HandsetVisit): Promise<void> {
 }
 
 export async function recordArrival(visit: HandsetVisit): Promise<void> {
-  // No coordinates yet. The server accepts them and the schema stores them to corroborate
-  // attendance, but asking for location needs a permission flow and a device to prove it
-  // against — the same reason the camera is not here either. Sending nothing is honest;
-  // sending a guessed position would be evidence.
-  await enqueue(streamFor(visit), 'visit.arrive', { visitId: visit.id });
+  // A position if the device can produce one in a few seconds, and nothing if it cannot.
+  // `arrivalFix` never throws and never waits longer than that, because the arrival is the
+  // thing that matters: it corroborates attendance, it does not authorise it. See
+  // docs/decisions/0008-arrival-location-corroborates.md.
+  const fix = await arrivalFix();
+
+  const payload: Record<string, JsonValue> = { visitId: visit.id };
+  if (fix) {
+    payload.latitude = fix.latitude;
+    payload.longitude = fix.longitude;
+    // Omitted rather than sent as null where the platform gave no estimate: the wire
+    // schema has them optional, and an absent accuracy already means "unknown".
+    if (fix.accuracyM !== null) payload.accuracyM = fix.accuracyM;
+    if (fix.mocked !== null) payload.mocked = fix.mocked;
+  }
+
+  await enqueue(streamFor(visit), 'visit.arrive', payload);
 }
 
 export async function completeTask(visit: HandsetVisit, taskId: string): Promise<void> {

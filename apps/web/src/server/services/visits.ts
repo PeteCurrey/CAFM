@@ -1,6 +1,7 @@
 import type { VisitOutcome, VisitStatus } from '../../../generated/prisma/enums';
 import type { TenantDb } from '../db';
 import type { RequestContext } from '../auth';
+import { isValidCoordinates } from '@cafm/domain/geo';
 import { recordAudit } from '../audit';
 import { DomainError } from './jobs';
 import { attachEvidence } from './evidence';
@@ -194,6 +195,23 @@ export async function assignToVisit(
   });
 }
 
+/**
+ * Where the handset thought it was when the engineer said they had arrived.
+ *
+ * Optional, and that is load-bearing rather than lazy. A plant room in a basement has no
+ * GPS and the engineer standing in it is the one person we most need to hear from, so the
+ * arrival is recorded with or without this. See
+ * `docs/decisions/0008-arrival-location-corroborates.md`.
+ */
+export interface ArrivalLocation {
+  latitude: number;
+  longitude: number;
+  /** The device's own error estimate in metres, where it gave one. */
+  accuracyM?: number | null;
+  /** The operating system's own word that the fix came from a mock provider. */
+  mocked?: boolean | null;
+}
+
 export interface TransitionResult {
   status: VisitStatus;
   /** Set when this transition was the job's first arrival on site. */
@@ -212,7 +230,7 @@ export async function transitionVisit(
   visitId: string,
   to: VisitStatus,
   at: Date = new Date(),
-  location?: { latitude: number; longitude: number },
+  location?: ArrivalLocation,
 ): Promise<TransitionResult> {
   const visit = await db.visit.findFirstOrThrow({
     where: { id: visitId, orgId: ctx.orgId },
@@ -233,8 +251,28 @@ export async function transitionVisit(
   if (to === 'ON_SITE' && !visit.arrivedAt) {
     data.arrivedAt = at;
     if (location) {
+      // Refused rather than clamped or stored. A position outside the possible range is a
+      // bug in whatever sent it, and writing it anyway would put a number on a screen that
+      // an engineer would later have to argue with. Silence is a reading a dispatcher
+      // knows how to take; a wrong coordinate is not.
+      if (!isValidCoordinates(location)) {
+        throw new DomainError('That is not a position on Earth', 'location_invalid');
+      }
       data.arrivalLatitude = location.latitude;
       data.arrivalLongitude = location.longitude;
+      // A negative or non-finite accuracy is dropped, not refused: the rest of the fix is
+      // probably fine and `corroborateArrival` already reads a missing accuracy as
+      // "unstated" rather than as "perfect".
+      data.arrivalAccuracyM =
+        location.accuracyM !== undefined &&
+        location.accuracyM !== null &&
+        Number.isFinite(location.accuracyM) &&
+        location.accuracyM >= 0
+          ? location.accuracyM
+          : null;
+      // Only recorded when the device said so. Null is "not told", not "genuine" — an
+      // app that never asks, or an older build, must not read as a clean bill of health.
+      data.arrivalMocked = location.mocked ?? null;
     }
   }
 
@@ -263,7 +301,22 @@ export async function transitionVisit(
     action: `visit.${to.toLowerCase()}`,
     entityType: 'Visit',
     entityId: visitId,
-    changes: { from: visit.status, to, at: at.toISOString() },
+    changes: {
+      from: visit.status,
+      to,
+      at: at.toISOString(),
+      // Recorded on the event as well as the row, because the row keeps only the first
+      // arrival and a replay or a second attempt is exactly when someone asks what the
+      // handset actually sent.
+      ...(to === 'ON_SITE' && location
+        ? {
+            latitude: location.latitude,
+            longitude: location.longitude,
+            accuracyM: location.accuracyM ?? null,
+            mocked: location.mocked ?? null,
+          }
+        : {}),
+    },
     actorKind: 'MOBILE',
   });
 

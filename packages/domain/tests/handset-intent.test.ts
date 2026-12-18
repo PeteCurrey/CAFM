@@ -37,6 +37,10 @@ const visit = (over: Partial<HandsetVisit> = {}): HandsetVisit => ({
   plannedEndAt: null,
   travelStartedAt: null,
   arrivedAt: null,
+  arrivalLatitude: null,
+  arrivalLongitude: null,
+  arrivalAccuracyM: null,
+  arrivalMocked: null,
   departedAt: null,
   outcome: null,
   outcomeNotes: null,
@@ -97,6 +101,91 @@ describe('showing work that has not sent yet', () => {
 
     expect(result.status).toBe('ON_SITE');
     expect(result.arrivedAt).toBe('2026-12-17T09:05:00Z');
+  });
+
+  it('lays the position over an arrival the server has not heard of', () => {
+    const result = applyIntents(visit({ status: 'TRAVELLING' }), [
+      intent(
+        'visit.arrive',
+        { visitId: 'visit-1', latitude: 53.797, longitude: -1.5429, accuracyM: 12, mocked: false },
+        '2026-12-17T09:05:00Z',
+      ),
+    ]);
+
+    expect(result.arrivalLatitude).toBeCloseTo(53.797, 6);
+    expect(result.arrivalLongitude).toBeCloseTo(-1.5429, 6);
+    expect(result.arrivalAccuracyM).toBe(12);
+    expect(result.arrivalMocked).toBe(false);
+  });
+
+  it('says nothing about mocking where the handset said nothing', () => {
+    const result = applyIntents(visit({ status: 'TRAVELLING' }), [
+      intent(
+        'visit.arrive',
+        { visitId: 'visit-1', latitude: 53.797, longitude: -1.5429 },
+        '2026-12-17T09:05:00Z',
+      ),
+    ]);
+
+    // Null and not false, matching the service: "not told" is not "genuine", and the two
+    // appearing the same on a screen is how a flagged fix stops meaning anything.
+    expect(result.arrivalMocked).toBeNull();
+  });
+
+  it('keeps the position the server already recorded', () => {
+    // The server keeps the first arrival's fix and discards a later one, so an overlay
+    // that overwrote a mirrored position would show the engineer a position the office
+    // does not hold — which is the exact disagreement this file exists to prevent.
+    const mirrored = visit({
+      status: 'ON_SITE',
+      arrivedAt: '2026-12-17T09:05:00Z',
+      arrivalLatitude: 53.797,
+      arrivalLongitude: -1.5429,
+      arrivalAccuracyM: 12,
+    });
+
+    const result = applyIntents(mirrored, [
+      intent(
+        'visit.arrive',
+        { visitId: 'visit-1', latitude: 53.81, longitude: -1.5429, accuracyM: 5 },
+        '2026-12-17T10:05:00Z',
+      ),
+    ]);
+
+    expect(result.arrivalLatitude).toBeCloseTo(53.797, 6);
+    expect(result.arrivalAccuracyM).toBe(12);
+    expect(result.arrivedAt).toBe('2026-12-17T09:05:00Z');
+  });
+
+  it('drops a malformed position and keeps the arrival', () => {
+    const result = applyIntents(visit({ status: 'TRAVELLING' }), [
+      intent(
+        'visit.arrive',
+        { visitId: 'visit-1', latitude: 'north a bit', longitude: -1.5429, accuracyM: -40 },
+        '2026-12-17T09:05:00Z',
+      ),
+    ]);
+
+    // The arrival is the thing that matters; the position is corroboration. A handset
+    // that sent nonsense in one field has still told us the engineer is on site.
+    expect(result.status).toBe('ON_SITE');
+    expect(result.arrivedAt).toBe('2026-12-17T09:05:00Z');
+    expect(result.arrivalLatitude).toBeNull();
+    expect(result.arrivalAccuracyM).toBeNull();
+  });
+
+  it('does not claim an accuracy the handset gave as nonsense', () => {
+    const result = applyIntents(visit({ status: 'TRAVELLING' }), [
+      intent(
+        'visit.arrive',
+        { visitId: 'visit-1', latitude: 53.797, longitude: -1.5429, accuracyM: -40 },
+        '2026-12-17T09:05:00Z',
+      ),
+    ]);
+
+    // Same treatment as the service gives it: the position stands, the accuracy does not.
+    expect(result.arrivalLatitude).toBeCloseTo(53.797, 6);
+    expect(result.arrivalAccuracyM).toBeNull();
   });
 
   it('applies a sequence in order, so a whole visit can be done offline', () => {

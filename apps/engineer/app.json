@@ -32,6 +32,15 @@
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationWhenInUsePermission": "EntireFM Engineer records where you were when you arrived on site, so attendance can be corroborated on the certificate. It is only read when you tap Arrived, never in the background.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
       ]
     ],
     "newArchEnabled": true,

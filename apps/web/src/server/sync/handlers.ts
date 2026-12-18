@@ -76,8 +76,14 @@ export const SYNC_HANDLERS: Readonly<Record<HandsetMutationName, SyncHandler>> =
     'visit.complete',
     z.object({
       visitId: uuid,
+      // All three optional together, because a handset with no permission, no signal or
+      // no patience sends an arrival with no position at all — and must still be heard.
       latitude: z.number().min(-90).max(90).optional(),
       longitude: z.number().min(-180).max(180).optional(),
+      /** The device's error estimate. Bounded so a nonsense field cannot reach the row. */
+      accuracyM: z.number().min(0).max(1_000_000).optional(),
+      /** Passed through as the device reported it; see `ArrivalLocation.mocked`. */
+      mocked: z.boolean().optional(),
     }),
     (db, ctx, input, meta) =>
       transitionVisit(
@@ -87,7 +93,12 @@ export const SYNC_HANDLERS: Readonly<Record<HandsetMutationName, SyncHandler>> =
         'ON_SITE',
         meta.occurredAt,
         input.latitude !== undefined && input.longitude !== undefined
-          ? { latitude: input.latitude, longitude: input.longitude }
+          ? {
+              latitude: input.latitude,
+              longitude: input.longitude,
+              accuracyM: input.accuracyM ?? null,
+              mocked: input.mocked ?? null,
+            }
           : undefined,
       ),
   ),
